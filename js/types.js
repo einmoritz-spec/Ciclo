@@ -85,6 +85,7 @@
  * @typedef {Object} CustomCatalogItem
  * @property {string} id
  * @property {string} label
+ * @property {number} [valence] - nur Stimmungen: +1 gut, -1 belastend (Stimmungsbilanz)
  */
 
 /**

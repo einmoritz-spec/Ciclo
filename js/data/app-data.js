@@ -106,12 +106,12 @@ export const APP_DATA = {
   // Stimmungs-Tags, ebenfalls Mehrfachauswahl pro Tag, ebenfalls um eigene
   // Einträge ergänzbar (State.customItems.moods).
   MOOD_CATEGORIES: [
-    { id: 'reizbar', label: 'Reizbar' },
-    { id: 'gestresst', label: 'Gestresst' },
-    { id: 'traurig', label: 'Traurig' },
-    { id: 'aengstlich', label: 'Ängstlich' },
-    { id: 'energie', label: 'Energiegeladen' },
-    { id: 'ausgeglichen', label: 'Ausgeglichen' }
+    { id: 'reizbar', label: 'Reizbar', valence: -1 },
+    { id: 'gestresst', label: 'Gestresst', valence: -1 },
+    { id: 'traurig', label: 'Traurig', valence: -1 },
+    { id: 'aengstlich', label: 'Ängstlich', valence: -1 },
+    { id: 'energie', label: 'Energiegeladen', valence: 1 },
+    { id: 'ausgeglichen', label: 'Ausgeglichen', valence: 1 }
   ],
 
   // Vollständige Farbthemen für die "Farbthema"-Auswahl in 09-settings.js
@@ -333,18 +333,34 @@ export const APP_DATA = {
       ]
     },
     {
-      id: 'charts',
-      label: 'Diagramme',
+      id: 'chartCycle',
+      label: 'Statistik · Zyklus',
       items: [
-        { id: 'chart-periodLength', label: 'Periodendauer-Diagramm (Chart)' },
-        { id: 'chart-cycleLength', label: 'Zykluslängen-Diagramm (Chart)' },
-        { id: 'chart-cycleTrend', label: 'Zykluslängen-Trend (Chart)' },
-        { id: 'chart-hourlyTotals', label: 'Tagesverlauf gesamt (Chart)' },
-        { id: 'chart-timeOfDayHeatmap', label: 'Was-tritt-wann-auf-Heatmap (Chart)' },
-        { id: 'chart-painPhase', label: 'Schmerzen-nach-Phase-Diagramm (Chart)' },
-        { id: 'chart-painTimeOfDay', label: 'Schmerzen-nach-Tageszeit-Diagramm (Chart)' },
-        { id: 'chart-symptomsByPhase', label: 'Symptome-nach-Phase-Diagramm (Chart)' },
-        { id: 'chart-moodsByPhase', label: 'Stimmung-nach-Phase-Diagramm (Chart)' }
+        { id: 'chart-periodCycle', label: 'Periode & Zyklus' },
+        { id: 'chart-cycleCompare', label: 'Zyklen im Vergleich' },
+        { id: 'chart-predictionAccuracy', label: 'Vorhersage-Treffer' }
+      ]
+    },
+    {
+      id: 'chartComplaints',
+      label: 'Statistik · Beschwerden',
+      items: [
+        { id: 'chart-patterns', label: 'Wiederkehrende Beschwerden' },
+        { id: 'chart-phaseHeatmap', label: 'Beschwerden nach Zyklusabschnitt' },
+        { id: 'chart-correlations', label: 'Zusammenhänge' },
+        { id: 'chart-hourlyTotals', label: 'Tagesverlauf' },
+        { id: 'chart-timeOfDayHeatmap', label: 'Was tritt wann auf?' },
+        { id: 'chart-painPhase', label: 'Schmerzen nach Zyklusphase' },
+        { id: 'chart-painTimeOfDay', label: 'Schmerzen nach Tageszeit' },
+        { id: 'chart-symptomsByPhase', label: 'Symptome nach Zyklusphase' }
+      ]
+    },
+    {
+      id: 'chartMood',
+      label: 'Statistik · Stimmung',
+      items: [
+        { id: 'chart-moodBalance', label: 'Stimmungsbilanz' },
+        { id: 'chart-moodsByPhase', label: 'Stimmung nach Zyklusphase' }
       ]
     }
   ]

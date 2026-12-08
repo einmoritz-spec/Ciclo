@@ -21,7 +21,7 @@ js/03-utils.js          Reine Rechenfunktionen (Datum, Zyklus-Vorhersage, Stats)
 js/04-calendar.js       Kalender-View + Tages-Erfassungs-Sheet
 js/05-navigation.js     Bottom-Nav + Zurück-Taste
 js/06-import.js         Drip-CSV-Import
-js/07-chart.js          Chart-View (SVG-Diagramme)
+js/07-chart.js          Statistik-View (Reiter Zyklus/Beschwerden/Stimmung)
 js/08-stats-progress.js Stats-View
 js/09-settings.js       Einstellungen
 js/10-app-init.js       App-Init (lädt transitiv alle anderen Module)

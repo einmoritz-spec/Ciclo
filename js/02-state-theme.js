@@ -79,7 +79,9 @@ export function symptomCatalog(){
   return APP_DATA.SYMPTOM_CATEGORIES.concat(State.customItems.symptoms || []);
 }
 export function moodCatalog(){
-  return APP_DATA.MOOD_CATEGORIES.concat(State.customItems.moods || []);
+  /** @type {import('./types.js').CustomCatalogItem[]} */
+  const builtIn = APP_DATA.MOOD_CATEGORIES;
+  return builtIn.concat(State.customItems.moods || []);
 }
 
 /**
