@@ -1,8 +1,7 @@
 import { State, isItemHidden, moodCatalog, symptomCatalog, wireVisibilityLongPress } from './02-state-theme.js';
 import { computeCycleStats, computeItemFrequency, computeLeadTimeInsight, computePainStats, flattenFieldOccurrences, topItemsFromCounts } from './03-utils.js';
-import { appLogoButtonHTML, bottomNavHTML, goCalendarHome, wireBottomNav } from './05-navigation.js';
+import { appLogoButtonHTML, bottomNavHTML, goCalendarHome, headerActionsHTML, wireHeaderActions, wireBottomNav } from './05-navigation.js';
 import { fmtDaysAvg } from './07-chart.js';
-import { goSettings } from './09-settings.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -188,7 +187,7 @@ export function renderStatsView(){
   app.innerHTML = `
     <header class="app-header app-header-row">
       ${appLogoButtonHTML('appTitleBtnStats')}
-      <button type="button" class="header-icon-btn" id="settingsBtnStats" aria-label="Einstellungen">${APP_DATA.ICONS.SETTINGS}</button>
+      ${headerActionsHTML('Stats')}
     </header>
     <div class="stats-scroll">
       ${stats.hasData ? cycleSectionHTML(stats) + symptomsSectionHTML() : statsEmptyHTML()}
@@ -196,7 +195,7 @@ export function renderStatsView(){
     ${bottomNavHTML('stats')}
   `;
   document.getElementById('appTitleBtnStats').onclick = () => goCalendarHome();
-  document.getElementById('settingsBtnStats').onclick = () => goSettings();
+  wireHeaderActions('Stats');
   wireBottomNav();
   wireVisibilityLongPress(app, renderStatsView);
 }

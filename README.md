@@ -26,6 +26,7 @@ js/08-stats-progress.js Stats-View
 js/09-settings.js       Einstellungen
 js/10-app-init.js       App-Init (lädt transitiv alle anderen Module)
 js/11-update.js         PWA-Update-Mechanismus
+js/13-search.js         Suche ("Wann hatte ich …?") über alle Einträge
 sw.js                   Service Worker (Cache-First, offlinefähig)
 ```
 

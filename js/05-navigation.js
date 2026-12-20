@@ -2,7 +2,8 @@ import { renderCalendarView, scrollToCurrentMonth } from './04-calendar.js';
 import { renderImportView } from './06-import.js';
 import { renderChartView } from './07-chart.js';
 import { renderStatsView } from './08-stats-progress.js';
-import { renderSettingsView } from './09-settings.js';
+import { goSettings, renderSettingsView } from './09-settings.js';
+import { goSearch, renderSearchView } from './13-search.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -75,6 +76,19 @@ export function goCalendarHome(){
   }
 }
 
+/** Rechte Seite der Kopfzeile auf Kalender/Chart/Stats: Lupe (Suche) und
+    ⋮ (Einstellungen). */
+export function headerActionsHTML(suffix){
+  return `<div class="header-actions">
+      <button type="button" class="header-icon-btn" id="searchBtn${suffix}" aria-label="Suchen">${APP_DATA.ICONS.SEARCH}</button>
+      <button type="button" class="header-icon-btn" id="settingsBtn${suffix}" aria-label="Einstellungen">${APP_DATA.ICONS.SETTINGS}</button>
+    </div>`;
+}
+export function wireHeaderActions(suffix){
+  document.getElementById('searchBtn' + suffix).onclick = () => goSearch();
+  document.getElementById('settingsBtn' + suffix).onclick = () => goSettings();
+}
+
 export function goCalendar(push){ if (push !== false) pushView('calendar'); renderCalendarView(); }
 function goChart(push){ if (push !== false) pushView('chart'); renderChartView(); }
 function goStats(push){ if (push !== false) pushView('stats'); renderStatsView(); }
@@ -85,6 +99,7 @@ export function renderViewByState(state){
     case 'stats': renderStatsView(); break;
     case 'import': renderImportView(); break;
     case 'settings': renderSettingsView(); break;
+    case 'search': renderSearchView(); break;
     case 'calendar':
     default: renderCalendarView();
   }

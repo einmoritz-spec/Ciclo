@@ -1,9 +1,8 @@
 import { addCustomMood, addCustomSymptom, addMoodOccurrence, addPainEntry, addPeriodEntry, addSymptomOccurrence, deletePeriodEntry, emptyDayEntry, loadPeriods, removeMoodOccurrence, removePainEntry, removeSymptomOccurrence, setDayNote, togglePainDayQuick, updateMoodOccurrenceTime, updatePainEntry, updatePeriodEntry, updateSymptomOccurrenceTime } from './01-storage.js';
 import { State, attachLongPress, moodCatalog, symptomCatalog } from './02-state-theme.js';
 import { addDays, computeCycleStats, daysBetween, escapeAttr, fmtTimeShort, formatISODate, getMonthLabel, isToday, parseISODate, shiftYearMonth, timeInputValue } from './03-utils.js';
-import { appLogoButtonHTML, bottomNavHTML, goCalendarHome, wireBottomNav } from './05-navigation.js';
+import { appLogoButtonHTML, bottomNavHTML, goCalendarHome, headerActionsHTML, wireHeaderActions, wireBottomNav } from './05-navigation.js';
 import { fmtDateReadable } from './08-stats-progress.js';
-import { goSettings } from './09-settings.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -57,6 +56,8 @@ let calendarBottomObserver = null;
 // Rendern des Kalenders sowie nach jeder Änderung an State.periods neu befüllt
 // (siehe renderCalendarView() / handleDayClick() weiter unten).
 let predictedDaysMap = new Map();
+/** Optionaler Rückruf nach dem Schließen des Tages-Sheets (z.B. Suche aktualisiert ihre Treffer). */
+let daySheetOnClose = null;
 
 function findPeriodForDate(iso){
   return State.periods.find(p => iso >= p.start && iso <= p.end) || null;
@@ -641,9 +642,10 @@ function wireDaySheetBody(){
     versehentlich mit wegreißt. Jede Interaktion speichert sofort (kein
     separater "Speichern"-Schritt) — Tap auf den abgedunkelten Hintergrund oder
     "Schließen" beendet die Eingabe. */
-function openDayDetailSheet(iso){
+export function openDayDetailSheet(iso, onClose){
   closeDaySheet();
   daySheetISO = iso;
+  daySheetOnClose = onClose || null;
   painDraft = null;
   occurrenceEditTarget = null;
   dayNoteDraft = (State.dayLogs.get(iso) || {}).note || '';
@@ -681,10 +683,13 @@ function closeDaySheet(){
     State.dayLogs = new Map(setDayNote(daySheetISO, dayNoteDraft).map(e => [e.date, e]));
   }
   if (backdrop) backdrop.remove();
+  const onClose = daySheetOnClose;
+  daySheetOnClose = null;
   daySheetISO = null;
   painDraft = null;
   occurrenceEditTarget = null;
   dayNoteDraft = '';
+  if (onClose) onClose();
 }
 
 // Ein delegierter Klick-Handler auf dem Monats-Container statt Wiring pro Tageszelle:
@@ -833,7 +838,7 @@ export function renderCalendarView(){
   app.innerHTML = `
     <header class="app-header app-header-row">
       ${appLogoButtonHTML('appTitleBtn')}
-      <button type="button" class="header-icon-btn" id="settingsBtn" aria-label="Einstellungen">${APP_DATA.ICONS.SETTINGS}</button>
+      ${headerActionsHTML('')}
     </header>
     <div class="calendar-scroll" id="calendarScroll">
       <div class="calendar-sentinel-top" id="calendarSentinelTop"></div>
@@ -843,7 +848,7 @@ export function renderCalendarView(){
     ${bottomNavHTML('calendar')}
   `;
   document.getElementById('appTitleBtn').onclick = () => goCalendarHome();
-  document.getElementById('settingsBtn').onclick = () => goSettings();
+  wireHeaderActions('');
 
   // Zustand VOR dem HTML-Aufbau zurücksetzen: monthBlockHTML() liest
   // State.calendar.selection.start direkt beim Rendern — ein Reset danach

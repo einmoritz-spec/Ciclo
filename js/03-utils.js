@@ -1081,3 +1081,140 @@ export function computeCorrelations(entries, limit){
 
   return results.sort((x, y) => y.strength - x.strength || y.joint - x.joint).slice(0, max);
 }
+
+/* ---------------------------------------------------
+   SUCHE (13-search.js)
+   "Wann hatte ich …?": alle erfassten Schmerzen, Symptome, Stimmungen und
+   Notizen als flache Liste einzelner Vorkommen, plus Filter und eine kleine
+   Zusammenfassung. Reine Funktionen ohne DOM/State, damit testbar.
+--------------------------------------------------- */
+
+/** Für tolerante Suche: Kleinbuchstaben, Umlaute/Akzente weg, ß -> ss,
+    ae/oe/ue -> a/o/u (so finden "ubel", "uebel" und "Übel" dasselbe). */
+export function normalizeSearchText(str){
+  return String(str || '')
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u')
+    .trim();
+}
+
+/** Jedes einzelne Vorkommen als Suchtreffer-Kandidat. kind: 'pain' |
+    'symptom' | 'mood' | 'note'; key fasst gleiche Einträge zusammen (z.B.
+    'pain:kopf'), detail sind Zusatzinfos (Intensität, Tageszeit, Notiz). */
+export function buildSearchOccurrences(dayLogsArray, symptomCatalogList, moodCatalogList){
+  const out = [];
+  dayLogsArray.forEach(day => {
+    (day.pain || []).forEach(p => {
+      const cat = APP_DATA.PAIN_CATEGORIES.find(c => c.id === p.category);
+      const tod = APP_DATA.PAIN_TIME_OF_DAY.find(t => t.id === p.timeOfDay);
+      const detail = [];
+      if (p.note) detail.push(p.note);
+      if (p.intensity != null) detail.push(`${p.intensity}/10`);
+      if (tod) detail.push(tod.label);
+      out.push({
+        iso: day.date, kind: 'pain', key: 'pain:' + (p.category || '_generic'),
+        label: cat ? cat.label : 'Schmerzen', detail: detail.join(' · '),
+        intensity: p.intensity ?? null, loggedAt: p.loggedAt || null
+      });
+    });
+    (day.symptoms || []).forEach(s => {
+      const item = symptomCatalogList.find(c => c.id === s.catalogId);
+      out.push({ iso: day.date, kind: 'symptom', key: 'symptom:' + s.catalogId, label: item ? item.label : s.catalogId, detail: '', intensity: null, loggedAt: s.loggedAt || null });
+    });
+    (day.moods || []).forEach(m => {
+      const item = moodCatalogList.find(c => c.id === m.catalogId);
+      out.push({ iso: day.date, kind: 'mood', key: 'mood:' + m.catalogId, label: item ? item.label : m.catalogId, detail: '', intensity: null, loggedAt: m.loggedAt || null });
+    });
+    if (day.note && day.note.trim()){
+      out.push({ iso: day.date, kind: 'note', key: 'note', label: 'Notiz', detail: day.note.trim(), intensity: null, loggedAt: null });
+    }
+  });
+  return out;
+}
+
+/** Alle überhaupt vorkommenden Einträge (ohne Notizen) mit Anzahl, Anzahl
+    Tage und letztem Datum — sortiert nach Häufigkeit. Grundlage für die
+    Auswahl-Chips der Suche. */
+export function searchableItems(occurrences){
+  const map = new Map();
+  occurrences.forEach(o => {
+    if (o.kind === 'note') return;
+    if (!map.has(o.key)) map.set(o.key, { key: o.key, kind: o.kind, label: o.label, count: 0, days: new Set(), lastIso: o.iso });
+    const it = map.get(o.key);
+    it.count += 1;
+    it.days.add(o.iso);
+    if (o.iso > it.lastIso) it.lastIso = o.iso;
+  });
+  return Array.from(map.values())
+    .map(it => ({ ...it, days: it.days.size }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'de'));
+}
+
+/** Filtert Vorkommen. filter: { query, kind ('all'|…), key, fromISO }.
+    query durchsucht Bezeichnung und Zusatzinfos (inkl. Notizen). */
+export function filterOccurrences(occurrences, filter){
+  const q = normalizeSearchText(filter.query);
+  const kind = filter.kind || 'all';
+  return occurrences.filter(o => {
+    if (filter.fromISO && o.iso < filter.fromISO) return false;
+    if (filter.key && o.key !== filter.key) return false;
+    if (kind !== 'all' && o.kind !== kind) return false;
+    if (q && !normalizeSearchText(o.label + ' ' + o.detail).includes(q)) return false;
+    return true;
+  });
+}
+
+/** Treffer nach Tag gruppiert, neuester Tag zuerst, innerhalb eines Tages
+    nach Erfassungszeit. */
+export function groupOccurrencesByDay(occurrences){
+  const map = new Map();
+  occurrences.forEach(o => {
+    if (!map.has(o.iso)) map.set(o.iso, []);
+    map.get(o.iso).push(o);
+  });
+  return Array.from(map.entries())
+    .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+    .map(([iso, items]) => ({
+      iso,
+      items: items.slice().sort((a, b) => (a.loggedAt || '').localeCompare(b.loggedAt || ''))
+    }));
+}
+
+/** Zusammenfassung für die Kopf-Karte der Suchergebnisse: Anzahl, Tage,
+    erstes/letztes Datum, typischer Zyklustag-Bereich (mittlere Hälfte),
+    Anteil während der Periode, typische Uhrzeit und Ø-Intensität. */
+export function summarizeOccurrences(occurrences, periods){
+  if (!occurrences.length) return null;
+  const sorted = periods.slice().sort((a, b) => a.start.localeCompare(b.start));
+  const dayList = Array.from(new Set(occurrences.map(o => o.iso))).sort();
+  const cycleDays = [];
+  let inPeriod = 0;
+  dayList.forEach(iso => {
+    const pos = cyclePositionForDate(iso, sorted);
+    if (!pos) return;
+    cycleDays.push(pos.cycleDay);
+    if (pos.inPeriod) inPeriod += 1;
+  });
+  const hours = new Array(24).fill(0);
+  let timed = 0;
+  occurrences.forEach(o => {
+    if (!o.loggedAt) return;
+    hours[new Date(o.loggedAt).getHours()] += 1;
+    timed += 1;
+  });
+  const intens = occurrences.map(o => o.intensity).filter(v => v != null);
+  return {
+    count: occurrences.length,
+    days: dayList.length,
+    firstIso: dayList[0],
+    lastIso: dayList[dayList.length - 1],
+    cycleDayRange: cycleDays.length >= 3
+      ? [Math.round(quantile(cycleDays, 0.25)), Math.round(quantile(cycleDays, 0.75))]
+      : null,
+    periodShare: cycleDays.length ? inPeriod / cycleDays.length : null,
+    peakHour: timed >= 3 ? hours.indexOf(Math.max(...hours)) : null,
+    avgIntensity: intens.length ? average(intens) : null
+  };
+}
