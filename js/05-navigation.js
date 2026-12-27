@@ -1,6 +1,5 @@
 import { renderCalendarView, scrollToCurrentMonth } from './04-calendar.js';
 import { renderImportView } from './06-import.js';
-import { renderChartView } from './07-chart.js';
 import { renderStatsView } from './08-stats-progress.js';
 import { goSettings, renderSettingsView } from './09-settings.js';
 import { goSearch, renderSearchView } from './13-search.js';
@@ -21,39 +20,39 @@ export function replaceView(view){
   history.replaceState({ view }, '', '');
 }
 
-// Nur Icons, kein Text-Label mehr unter den Icons (siehe Redesign-Vorlage) —
-// das Label bleibt trotzdem als aria-label für Screenreader erhalten.
+/** Reiter der Leiste unten, in Anzeige-Reihenfolge. Einzige Stelle, an der ein
+    Reiter dazukommt oder wegfällt: bottomNavHTML() und wireBottomNav() lesen
+    beide nur diese Liste. `id` ist zugleich der View-Name für pushView() und
+    renderViewByState(). */
+function navTabs(){
+  return [
+    { id: 'calendar', label: 'Kalender', icon: APP_DATA.ICONS.NAV_CALENDAR, go: goCalendar },
+    { id: 'stats', label: 'Auswertung', icon: APP_DATA.ICONS.NAV_CHART, go: goStats }
+  ];
+}
+
 export function bottomNavHTML(active){
-  const tab = (id, label, icon) => `
-    <button type="button" class="nav-tab${active === id ? ' is-active' : ''}" data-tab="${id}" aria-label="${label}">
-      <span class="nav-tab-icon">${icon}</span>
-    </button>
-  `;
   return `
     <nav class="bottom-nav">
-      ${tab('calendar', 'Kalender', APP_DATA.ICONS.NAV_CALENDAR)}
-      ${tab('chart', 'Chart', APP_DATA.ICONS.NAV_CHART)}
-      ${tab('stats', 'Stats', APP_DATA.ICONS.NAV_STATS)}
+      ${navTabs().map(t => `
+        <button type="button" class="nav-tab${active === t.id ? ' is-active' : ''}" data-tab="${t.id}"${active === t.id ? ' aria-current="page"' : ''}>
+          <span class="nav-tab-icon">${t.icon}</span>
+          <span class="nav-tab-label">${t.label}</span>
+        </button>
+      `).join('')}
     </nav>
   `;
 }
 
 export function wireBottomNav(){
-  document.querySelectorAll('.bottom-nav .nav-tab').forEach(btn => {
-    btn.onclick = () => {
-      const tab = btn.dataset.tab;
-      if (tab === 'calendar') goCalendar();
-      else if (tab === 'chart') goChart();
-      else if (tab === 'stats') goStats();
-    };
+  const tabs = navTabs();
+  /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.bottom-nav .nav-tab')).forEach(btn => {
+    const tab = tabs.find(t => t.id === btn.dataset.tab);
+    if (tab) btn.onclick = () => tab.go();
   });
 }
 
-/* ---------------------------------------------------
-   renderChartView() liegt in 07-chart.js (siehe dort für die SVG-Diagramme).
---------------------------------------------------- */
-
-/** Logo-Button oben links auf den drei Haupt-Tabs (Kalender/Chart/Stats) —
+/** Logo-Button oben links auf den Haupt-Tabs (Kalender/Auswertung) —
     zeigt das ausgeschnittene Bienen-Logo (icons/logo-bee.png, freigestelltes
     PNG mit transparentem Hintergrund) statt eines Text-Schriftzugs. Bleibt
     ein <button>, damit Klickverhalten/aria-label wie zuvor funktionieren
@@ -66,7 +65,7 @@ export function appLogoButtonHTML(id){
 
 /* Klick auf das Logo oben links: auf dem Kalender selbst nur zum
    aktuellen Monat zurueckscrollen (kein unnoetiger Re-Render/History-Eintrag),
-   von Chart/Stats aus normal zum Kalender wechseln (der scrollt beim Rendern
+   von der Auswertung aus normal zum Kalender wechseln (der scrollt beim Rendern
    ohnehin automatisch zum aktuellen Monat, siehe renderCalendarView()). */
 export function goCalendarHome(){
   if (document.getElementById('calendarScroll')){
@@ -76,7 +75,7 @@ export function goCalendarHome(){
   }
 }
 
-/** Rechte Seite der Kopfzeile auf Kalender/Chart/Stats: Lupe (Suche) und
+/** Rechte Seite der Kopfzeile auf Kalender/Auswertung: Lupe (Suche) und
     ⋮ (Einstellungen). */
 export function headerActionsHTML(suffix){
   return `<div class="header-actions">
@@ -90,12 +89,12 @@ export function wireHeaderActions(suffix){
 }
 
 export function goCalendar(push){ if (push !== false) pushView('calendar'); renderCalendarView(); }
-function goChart(push){ if (push !== false) pushView('chart'); renderChartView(); }
 function goStats(push){ if (push !== false) pushView('stats'); renderStatsView(); }
 
 export function renderViewByState(state){
   switch (state.view){
-    case 'chart': renderChartView(); break;
+    // 'chart': früherer eigener Reiter, kann nach einem Update noch im Verlauf stehen.
+    case 'chart':
     case 'stats': renderStatsView(); break;
     case 'import': renderImportView(); break;
     case 'settings': renderSettingsView(); break;
