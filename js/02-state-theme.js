@@ -184,7 +184,7 @@ export function setNewView(id, on){
    SICHTBARKEIT VON STATS-/CHART-ELEMENTEN
    Jede Karte/Zeile in Stats und Chart kann per langem Druck ausgeblendet
    werden (siehe attachLongPress() unten, verwendet in 08-stats-progress.js
-   und 07-chart.js) und in den Einstellungen unter "Sichtbare Bereiche"
+   und 07-chart.js) und in den Einstellungen unter "Auswertung anpassen"
    wieder eingeblendet werden (09-settings.js). Die IDs kommen zentral aus
    APP_DATA.VISIBILITY_GROUPS. Persistiert als Teil von State.settings, also
    über dieselbe loadSettings()/saveSettings()-Ablage wie das Farbschema.
@@ -245,7 +245,7 @@ export function attachLongPress(el, onLongPress, duration){
 /** Alle Sichtbarkeits-Items aus APP_DATA.VISIBILITY_GROUPS als flache Liste
     (ohne Gruppierung) — für Stellen, die nur die id->label-Auflösung brauchen,
     nicht die Gruppen-Struktur (z.B. wireVisibilityLongPress() unten). Die
-    Gruppen selbst werden nur für die Anzeige in "Sichtbare Bereiche" (09-
+    Gruppen selbst werden nur für die Anzeige in "Auswertung anpassen" (09-
     settings.js) gebraucht. */
 function flatVisibilityItems(){
   return APP_DATA.VISIBILITY_GROUPS.flatMap(g => g.items);

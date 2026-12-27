@@ -125,6 +125,30 @@ export function hslToHex(h, s, l){
   return rgbToHex(r, g, b);
 }
 
+/** Kontrast zweier Farben nach WCAG (1 bis 21). Für normale Schrift sind
+    mindestens 4,5 nötig. */
+export function contrastRatio(hexA, hexB){
+  const luminance = hex => {
+    const { r, g, b } = hexToRgb(hex);
+    const [lr, lg, lb] = [r, g, b].map(v => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+  };
+  const a = luminance(hexA);
+  const b = luminance(hexB);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** Graue Nebenschrift im Hell-Modus: so hell wie möglich, aber auf dem
+    Seitenhintergrund (dunkler als die weißen Karten) noch gut lesbar. */
+function readableMuted(h, s, bgHex){
+  let l = 58;
+  while (l > 20 && contrastRatio(hslToHex(h, s, l), bgHex) < 4.6) l -= 1;
+  return hslToHex(h, s, l);
+}
+
 /** Leitet aus einer Basisfarbe (hex) ein komplettes Hell/Dunkel-Variablenpaar
     ab — dieselben 13 CSS-Custom-Properties wie jedes feste Farbthema in
     APP_DATA.THEME_PRESETS. Grundidee: Farbton (h) der Basisfarbe bleibt
@@ -139,16 +163,18 @@ export function generateEarthyTheme(baseHex){
   const warmHue = (h + 25) % 360;
   const painHue = (h + 150) % 360;
 
+  const bg = hslToHex(h, clampNum(s * 0.35, 8, 22), 93);
+
   const light = {
     '--color-header-bg': hslToHex(h, clampNum(s * 0.55, 12, 30), 15),
     '--color-header-text': '#FFFFFF',
     '--color-brand': hslToHex(h, clampNum(s * 0.6, 20, 45), 74),
-    '--color-bg': hslToHex(h, clampNum(s * 0.35, 8, 22), 93),
+    '--color-bg': bg,
     '--color-surface': '#FFFFFF',
     '--color-accent': hslToHex(h, clampNum(s + 8, 30, 62), 46),
     '--color-text-heading': hslToHex(h, clampNum(s * 0.45, 10, 25), 17),
     '--color-text-day': hslToHex(h, clampNum(s * 0.3, 8, 20), 32),
-    '--color-text-muted': hslToHex(h, clampNum(s * 0.22, 6, 16), 58),
+    '--color-text-muted': readableMuted(h, clampNum(s * 0.22, 6, 16), bg),
     '--color-period-bg': hslToHex(warmHue, 40, 79),
     '--color-period-text': hslToHex(warmHue, 45, 33),
     '--color-pain': hslToHex(painHue, 30, 52),

@@ -292,7 +292,7 @@ function chartEmptyHTML(){
 /* ---------------------------------------------------
    AUSWERTUNGEN (Reiter Zyklus / Beschwerden / Stimmung)
    Jede Karte trägt eine eigene data-vis-id (APP_DATA.VISIBILITY_GROUPS) und
-   ist damit per langem Druck bzw. unter Einstellungen -> Sichtbare Bereiche
+   ist damit per langem Druck bzw. unter Einstellungen -> Auswertung anpassen
    ausblendbar. Reiter ohne sichtbare Karte verschwinden; bleibt nur einer
    übrig, entfällt die Reiterleiste ganz.
 --------------------------------------------------- */
