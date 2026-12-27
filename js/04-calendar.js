@@ -1,8 +1,11 @@
 import { addCustomMood, addCustomSymptom, addMoodOccurrence, addPainEntry, addPeriodEntry, addSymptomOccurrence, deletePeriodEntry, emptyDayEntry, loadPeriods, removeMoodOccurrence, removePainEntry, removeSymptomOccurrence, setDayNote, togglePainDayQuick, updateMoodOccurrenceTime, updatePainEntry, updatePeriodEntry, updateSymptomOccurrenceTime } from './01-storage.js';
-import { State, attachLongPress, moodCatalog, symptomCatalog } from './02-state-theme.js';
+import { State, attachLongPress, isNewViewOn, moodCatalog, showToast, symptomCatalog } from './02-state-theme.js';
 import { addDays, computeCycleStats, daysBetween, escapeAttr, fmtTimeShort, formatISODate, getMonthLabel, isToday, parseISODate, shiftYearMonth, timeInputValue } from './03-utils.js';
 import { appLogoButtonHTML, bottomNavHTML, goCalendarHome, headerActionsHTML, wireHeaderActions, wireBottomNav } from './05-navigation.js';
 import { fmtDateReadable } from './08-stats-progress.js';
+import { periodRangeLabel } from './15-perioden.js';
+import { openEntrySheet } from './16-tag-erfassen.js';
+import { calendarLegendHTML, longPressDay, newDayCell, newDayCellHTML, renderDayPanel, selectDay, updateExpectedDays } from './17-kalender-neu.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -28,7 +31,12 @@ import { APP_DATA } from './data/app-data.js';
    5. Klick auf den LETZTEN Tag einer mehrtägigen Periode -> entfernt nur diesen
       einen Tag (Enddatum einen Tag zurück), statt den ganzen Eintrag zu löschen
    6. Klick auf einen anderen bereits markierten Tag (Start oder ein Tag in der
-      Mitte) bzw. auf eine eintägige Periode -> löscht den gesamten Eintrag
+      Mitte) -> fragt nach und löscht erst nach Bestätigung den gesamten Eintrag
+   7. Klick auf eine eintägige Periode -> löscht sie direkt (nur dieser eine Tag,
+      ein weiterer Klick trägt ihn wieder ein)
+
+   Diese Logik gilt für den bisherigen Kalender. Ist der Schalter "newCalendar"
+   an, zeichnet 17-kalender-neu.js die Tage und ein Klick zeigt nur den Tag.
 
    Langer Druck (Pointer-Events, siehe wireCalendarDayClicks()) auf eine Tages-
    zelle öffnet unabhängig davon die Tages-Erfassung (Schmerz/Symptome/
@@ -151,6 +159,7 @@ function dayMarkersHTML(iso){
 }
 
 function dayCellHTML(iso, date, day){
+  if (isNewViewOn('newCalendar')) return newDayCellHTML(iso, date);
   const meta = dayCellMeta(iso, date);
   return `<button type="button" class="${meta.className}" data-date="${iso}">${predictedRingHTML(iso, meta.hasPeriod)}<span class="day-num">${day}</span>${dayMarkersHTML(iso)}</button>`;
 }
@@ -180,10 +189,19 @@ function monthBlockHTML(year, month0){
 /** Aktualisiert Klassen UND Inhalt (Vorhersage-Ring + Marker-Punkte) aller
     bestehenden Tageszellen, ohne die Monate komplett neu aufzubauen — günstig
     genug, um nach jeder Änderung über ALLE geladenen Monate zu laufen. */
-function refreshDayCells(){
+export function refreshDayCells(){
+  const isNew = isNewViewOn('newCalendar');
   document.querySelectorAll('#calendarMonths .day-cell[data-date]').forEach(btn => {
     const iso = btn.dataset.date;
     const date = parseISODate(iso);
+    if (isNew){
+      const cell = newDayCell(iso, date);
+      btn.className = cell.className;
+      btn.innerHTML = cell.inner;
+      btn.setAttribute('aria-pressed', String(cell.pressed));
+      btn.setAttribute('aria-label', cell.label);
+      return;
+    }
     const meta = dayCellMeta(iso, date);
     btn.className = meta.className;
     btn.innerHTML = `${predictedRingHTML(iso, meta.hasPeriod)}<span class="day-num">${date.getDate()}</span>${dayMarkersHTML(iso)}`;
@@ -220,8 +238,11 @@ function handleDayClick(iso){
         // (Ende einen Tag zurücksetzen), statt den ganzen Eintrag zu löschen.
         const newEnd = formatISODate(addDays(clickedDate, -1));
         State.periods = updatePeriodEntry(existingPeriod.id, { end: newEnd });
-      } else {
+      } else if (existingPeriod.start === existingPeriod.end){
         State.periods = deletePeriodEntry(existingPeriod.id);
+      } else {
+        confirmPeriodDelete(existingPeriod);
+        return;
       }
     } else {
       const extendable = findExtendablePeriod(iso);
@@ -245,10 +266,26 @@ function handleDayClick(iso){
       State.calendar.selection.start = null;
     }
   }
-  // Perioden können sich geändert haben -> Vorhersage-Fenster neu berechnen, bevor
-  // die Zellen aktualisiert werden.
+  refreshAfterPeriodChange();
+}
+
+/** Perioden können sich geändert haben -> Vorhersage-Fenster neu berechnen, bevor
+    die Zellen aktualisiert werden. */
+function refreshAfterPeriodChange(){
   predictedDaysMap = computePredictedDaysMap();
   refreshDayCells();
+}
+
+/** Eine mehrtägige Periode wird erst nach einem zweiten Tipp gelöscht: ein
+    versehentlicher Tipp mitten hinein darf den Eintrag nicht kosten. */
+function confirmPeriodDelete(period){
+  showToast(`Periode ${periodRangeLabel(period)} löschen?`, {
+    label: 'Löschen',
+    onConfirm: () => {
+      State.periods = deletePeriodEntry(period.id);
+      refreshAfterPeriodChange();
+    }
+  });
 }
 
 /** "Schnell": schaltet nur einen generischen Schmerztag um (wie zuvor).
@@ -257,7 +294,9 @@ function handleDayClick(iso){
     openDayDetailSheet() unten) — dort ist auch "Kein Schmerztag" nicht mehr
     nötig, da einzelne Schmerz-Einträge dort direkt entfernbar sind. */
 function handleDayLongPress(iso){
-  if (State.settings.detailLevel === 'detailed'){
+  if (isNewViewOn('newEntry')){
+    openDayEntry(iso, refreshAfterPeriodChange);
+  } else if (State.settings.detailLevel === 'detailed'){
     openDayDetailSheet(iso);
   } else {
     State.dayLogs = new Map(togglePainDayQuick(iso).map(e => [e.date, e]));
@@ -642,7 +681,7 @@ function wireDaySheetBody(){
     versehentlich mit wegreißt. Jede Interaktion speichert sofort (kein
     separater "Speichern"-Schritt) — Tap auf den abgedunkelten Hintergrund oder
     "Schließen" beendet die Eingabe. */
-export function openDayDetailSheet(iso, onClose){
+function openDayDetailSheet(iso, onClose){
   closeDaySheet();
   daySheetISO = iso;
   daySheetOnClose = onClose || null;
@@ -674,8 +713,14 @@ export function openDayDetailSheet(iso, onClose){
   wireDaySheetBody();
 }
 
-/** Öffnet die Tages-Erfassung von außerhalb des Kalenders (Startseite „Heute“). */
-export function openDayEntry(iso, onClose){ openDayDetailSheet(iso, onClose); }
+/** Öffnet das Eintragen für einen Tag, je nach Schalter "newEntry" neu
+    (16-tag-erfassen.js) oder das bisherige Tages-Sheet. Einziger Einstieg für
+    andere Ansichten (Suche, Kalender, Startseite).
+    @param {string} iso @param {() => void} [onClose] */
+export function openDayEntry(iso, onClose){
+  if (isNewViewOn('newEntry')) openEntrySheet(iso, onClose);
+  else openDayDetailSheet(iso, onClose);
+}
 
 function closeDaySheet(){
   const backdrop = document.getElementById('daySheetBackdrop');
@@ -723,18 +768,23 @@ function wireCalendarDayClicks(){
       longPressTriggered = false;
       return;
     }
-    handleDayClick(btn.dataset.date);
+    if (isNewViewOn('newCalendar')) selectDay(btn.dataset.date);
+    else handleDayClick(btn.dataset.date);
   };
 
   container.onpointerdown = (e) => {
     const btn = e.target.closest('.day-cell[data-date]');
     if (!btn) return;
+    // Ein langer Druck, dessen click nicht hier ankam (Sheet lag schon darüber),
+    // darf den nächsten Tipp nicht verschlucken.
+    longPressTriggered = false;
     longPressStartX = e.clientX;
     longPressStartY = e.clientY;
     clearLongPressTimer();
     longPressTimer = setTimeout(() => {
       longPressTriggered = true;
-      handleDayLongPress(btn.dataset.date);
+      if (isNewViewOn('newCalendar')) longPressDay(btn.dataset.date);
+      else handleDayLongPress(btn.dataset.date);
     }, LONG_PRESS_MS);
   };
 
@@ -838,16 +888,19 @@ export function scrollToCurrentMonth(){
 
 export function renderCalendarView(){
   const app = document.getElementById('app');
+  const isNew = isNewViewOn('newCalendar');
   app.innerHTML = `
     <header class="app-header app-header-row">
       ${appLogoButtonHTML('appTitleBtn')}
       ${headerActionsHTML('')}
     </header>
-    <div class="calendar-scroll" id="calendarScroll">
+    ${isNew ? calendarLegendHTML() : ''}
+    <div class="calendar-scroll${isNew ? ' is-new' : ''}" id="calendarScroll">
       <div class="calendar-sentinel-top" id="calendarSentinelTop"></div>
       <div class="calendar-months" id="calendarMonths"></div>
       <div class="calendar-sentinel-bottom" id="calendarSentinelBottom"></div>
     </div>
+    ${isNew ? '<section class="day-panel" id="dayPanel" aria-label="Ausgewählter Tag"></section>' : ''}
     ${bottomNavHTML('calendar')}
   `;
   document.getElementById('appTitleBtn').onclick = () => goCalendarHome();
@@ -865,6 +918,9 @@ export function renderCalendarView(){
   // synchron beim Aufbau der Tageszellen.
   predictedDaysMap = computePredictedDaysMap();
 
+  State.calendar.selectedDay = isNew ? formatISODate(State.today) : null;
+  if (isNew) updateExpectedDays();
+
   // Initial: das GESAMTE laufende Kalenderjahr, damit von Anfang an in beide
   // Richtungen flüssig gescrollt werden kann, ohne sofort nachladen zu müssen.
   const year = State.today.getFullYear();
@@ -879,5 +935,10 @@ export function renderCalendarView(){
   wireCalendarDayClicks();
   setupCalendarObservers();
   wireBottomNav();
+  if (isNew){
+    // Die erwartete Periode soll auch am Jahresende gleich zu sehen sein.
+    loadNextMonths(2);
+    renderDayPanel();
+  }
   scrollToCurrentMonth();
 }

@@ -1,12 +1,12 @@
 /* ---------------------------------------------------
    SERVICE WORKER — Cache-First
    Bei jeder inhaltlichen Änderung an einer der unten gelisteten Dateien
-   CACHE_NAME hochzählen (z.B. 'ciclo-cache-v10'), sonst liefert der
+   CACHE_NAME hochzählen (z.B. 'ciclo-cache-v32'), sonst liefert der
    Service Worker Nutzer:innen weiterhin die alte, gecachte Fassung aus.
    Zum Testen von Änderungen daher immer ein Inkognito-/privates Fenster
    verwenden, um die Cache-Falle beim normalen Neuladen zu umgehen.
 --------------------------------------------------- */
-const CACHE_NAME = 'ciclo-cache-v31';
+const CACHE_NAME = 'ciclo-cache-v32';
 
 // Relative Pfade (kein führendes "/"), damit es auch unter einem
 // GitHub-Pages-Projektpfad (z.B. /reponame/) funktioniert. index.html lädt
@@ -35,6 +35,9 @@ const APP_SHELL = [
   './js/12-installhinweis.js',
   './js/13-search.js',
   './js/14-today.js',
+  './js/15-perioden.js',
+  './js/16-tag-erfassen.js',
+  './js/17-kalender-neu.js',
   './icons/icon192.png',
   './icons/icon512.png',
   './icons/appletouchicon.png',

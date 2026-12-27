@@ -57,7 +57,10 @@ const JS_MODULE_FILES = [
   './js/11-update.js',
   './js/12-installhinweis.js',
   './js/13-search.js',
-  './js/14-today.js'
+  './js/14-today.js',
+  './js/15-perioden.js',
+  './js/16-tag-erfassen.js',
+  './js/17-kalender-neu.js'
 ];
 
 /** Liste aller App-Shell-URLs, die beim Hard-Update am HTTP-Cache vorbei neu
