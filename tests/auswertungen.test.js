@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   addDays, parseISODate, formatISODate,
   quantile, computeCycleRows, computePredictionAccuracy, flattenDayEntries,
-  cyclePositionForDate, computeRecurringPatterns, computePhaseHeatmap,
-  computeMoodBalance, computeCorrelations
+  cyclePositionForDate, computeRecurringPatterns, computeCorrelations,
+  computeTypicalCycle, computePainPerCycle, computeDayparts, computeMoodSections
 } from '../js/03-utils.js';
 import { APP_DATA } from '../js/data/app-data.js';
 
@@ -105,38 +105,89 @@ describe('computeRecurringPatterns', () => {
   });
 });
 
-describe('computePhaseHeatmap', () => {
-  it('ordnet Tage den Zyklusabschnitten zu, letzte 3 Tage als "Kurz davor"', () => {
-    const logs = [
-      day('2026-01-02', { symptoms: [{ catalogId: 'muedigkeit' }] }),
-      day('2026-01-27', { symptoms: [{ catalogId: 'muedigkeit' }] }),
-      day('2026-02-26', { symptoms: [{ catalogId: 'muedigkeit' }] }),
-      day('2026-01-10', { symptoms: [{ catalogId: 'licht' }] })
-    ];
-    const entries = flattenDayEntries(logs, APP_DATA.SYMPTOM_CATEGORIES, []);
-    const { rows } = computePhaseHeatmap(periods, entries);
-    expect(rows).toHaveLength(1); // Lichtempfindlichkeit nur 1x -> zu wenig
-    expect(rows[0].counts).toEqual([1, 0, 0, 0, 2]);
-    expect(rows[0].peak).toBe(4);
+describe('computeTypicalCycle', () => {
+  it('legt vorne ab Periodenbeginn und hinten ab der nächsten Periode an', () => {
+    const logs = [];
+    for (let i = 0; i < 5; i++){
+      logs.push(day(starts[i], { pain: [{ category: 'unterleib' }] }));
+      logs.push(day(iso(starts[i + 1], -2), { pain: [{ category: 'kopf' }] }));
+    }
+    logs.push(day('2026-05-25', { pain: [{ category: 'magen' }] })); // laufender Zyklus zählt nicht
+    const res = computeTypicalCycle(periods, flattenDayEntries(logs, [], []), 29);
+    expect(res.cycleCount).toBe(5);
+    expect(res.items.map(i => i.key).sort()).toEqual(['pain:kopf', 'pain:unterleib']);
+    const kopf = res.items.find(i => i.key === 'pain:kopf');
+    expect(kopf.columns[27]).toBe(5); // trotz 28 bis 30 Tagen immer "2 Tage davor"
+    expect(kopf).toMatchObject({ hits: 5, anchor: 'end', from: 2, to: 2 });
+    expect(res.items.find(i => i.key === 'pain:unterleib').columns[0]).toBe(5);
+  });
+
+  it('bleibt auch bei kurzen und langen Zyklen innerhalb der Spalten', () => {
+    const logs = Array.from({ length: 150 }, (_, i) => day(iso(starts[0], i), { symptoms: [{ catalogId: 'x' }] }));
+    [20, 45].forEach(length => {
+      const { items } = computeTypicalCycle(periods, flattenDayEntries(logs, [], []), length);
+      expect(items[0].columns).toHaveLength(length);
+      expect(items[0].hits).toBe(5);
+    });
+  });
+
+  it('lässt Erfassungslücken weg', () => {
+    const ps = [...periods.slice(0, 5), period('2026-10-01', '2026-10-05')];
+    const entries = flattenDayEntries([day('2026-07-15', { symptoms: [{ catalogId: 'x' }] })], [], []);
+    expect(computeTypicalCycle(ps, entries, 28)).toMatchObject({ cycleCount: 0, items: [] });
   });
 });
 
-describe('computeMoodBalance', () => {
-  it('mittelt gute minus belastende Stimmung nach Lage im Zyklus', () => {
+describe('computePainPerCycle', () => {
+  const painDays = (start, n, intensity) => Array.from({ length: n }, (_, i) => day(iso(start, i), { pain: [{ category: 'kopf', intensity }] }));
+
+  it('zählt Tage und stärksten Schmerz ab dem ersten Zyklus mit Schmerzen', () => {
+    const logs = [...painDays(starts[2], 2, 4), ...painDays(starts[4], 3, null), ...painDays(starts[5], 1, 7)];
+    const { cycles, trend } = computePainPerCycle(periods, logs);
+    expect(cycles.map(c => c.days)).toEqual([2, 0, 3, 1]);
+    expect(cycles.map(c => c.max)).toEqual([4, null, null, 7]);
+    expect(cycles[3].current).toBe(true);
+    expect(trend).toBeNull();
+  });
+
+  it('erkennt den Trend erst ab sechs abgeschlossenen Zyklen', () => {
+    const more = [...periods, period('2026-06-21', '2026-06-25')];
+    const logs = counts => counts.flatMap((n, i) => painDays(more[i].start, n, 5));
+    expect(computePainPerCycle(more, logs([1, 1, 1, 3, 3, 3])).trend).toBe('more');
+    expect(computePainPerCycle(more, logs([4, 4, 4, 2, 2, 2])).trend).toBe('less');
+    expect(computePainPerCycle(more, logs([2, 3, 2, 2, 3, 3])).trend).toBe('same');
+  });
+
+  it('ist leer ohne Schmerzen', () => {
+    expect(computePainPerCycle(periods, [])).toEqual({ cycles: [], trend: null });
+  });
+});
+
+describe('computeDayparts', () => {
+  it('nimmt die gewählte Tageszeit vor der Uhrzeit und lässt Stimmungen weg', () => {
+    const at = h => new Date(2026, 0, 2, h, 15).toISOString();
+    const rows = computeDayparts([day('2026-01-02', {
+      pain: [{ category: 'kopf', timeOfDay: 'evening', loggedAt: at(8) }, { category: 'kopf', timeOfDay: null, loggedAt: at(23) }],
+      symptoms: [{ catalogId: 'muedigkeit', loggedAt: at(12) }, { catalogId: 'muedigkeit', loggedAt: null }],
+      moods: [{ catalogId: 'energie', loggedAt: at(9) }]
+    })], APP_DATA.SYMPTOM_CATEGORIES);
+    expect(rows.map(r => [r.label, r.counts])).toEqual([['Kopfschmerzen', [0, 0, 1, 1]], ['Müdigkeit', [0, 1, 0, 0]]]);
+  });
+});
+
+describe('computeMoodSections', () => {
+  it('zählt Tage je Abschnitt', () => {
     const logs = [
-      day('2026-01-02', { moods: [{ catalogId: 'reizbar' }] }),
-      day('2026-01-14', { moods: [{ catalogId: 'energie' }, { catalogId: 'ausgeglichen' }] }),
-      day('2026-01-15', { moods: [{ catalogId: 'energie' }, { catalogId: 'traurig' }] }),
-      day('2026-01-20', { moods: [{ catalogId: 'eigene' }] })
+      day('2026-01-02', { moods: [{ catalogId: 'traurig' }] }),
+      day('2026-01-15', { moods: [{ catalogId: 'energie' }, { catalogId: 'ausgeglichen' }] }),
+      day('2026-01-20', { moods: [{ catalogId: 'energie' }, { catalogId: 'reizbar' }] }),
+      day('2026-01-26', { moods: [{ catalogId: 'reizbar' }] }),
+      day('2026-01-16', { moods: [{ catalogId: 'eigene' }] })
     ];
-    const res = computeMoodBalance(periods, logs, APP_DATA.MOOD_CATEGORIES, 4);
-    expect(res.dayCount).toBe(3);
-    expect(res.values[0]).toBe(-1);
-    expect(res.values[1]).toBe(1);   // Tag 14: nur gute Stimmung
-    expect(res.values[2]).toBe(0);   // Tag 15: eine gute, eine belastende
-    expect(res.values[3]).toBeNull();
-    expect(res.best).toBe(1);
-    expect(res.worst).toBe(0); // einziger negativer Abschnitt
+    const res = computeMoodSections(periods, logs, APP_DATA.MOOD_CATEGORIES);
+    expect(res.dayCount).toBe(4);
+    expect(res.sections).toEqual([{ good: 0, bad: 1 }, { good: 0, bad: 0 }, { good: 1, bad: 0 }, { good: 1, bad: 1 }, { good: 0, bad: 1 }]);
+    expect(res.best).toBe(2);
   });
 });
 

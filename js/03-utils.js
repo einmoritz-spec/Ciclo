@@ -552,30 +552,6 @@ export function computeLinearTrend(values){
   return { slope, intercept };
 }
 
-/** Erkennt ein einfaches, oft nützliches Muster: wie viele Tage VOR dem
-    jeweils nächsten Periodenbeginn ein Beschwerden-Eintrag im Schnitt liegt
-    (z.B. "Schmerzen treten bei dir im Schnitt 3 Tage vor der Periode auf").
-    isoList darf Duplikate enthalten (Gewichtung). Nur Abstände von 0–14 Tagen
-    fließen ein (alles andere ist vermutlich kein Vorbote der nächsten Periode,
-    sondern reiner Zufall/ein anderer Zyklusabschnitt). Braucht mindestens 3
-    verwertbare Vorkommen, sonst null (zu wenig Daten für eine verlässliche
-    Aussage). */
-export function computeLeadTimeInsight(periods, isoList){
-  const sortedPeriods = [...periods].sort((a, b) => a.start.localeCompare(b.start));
-  if (!sortedPeriods.length) return null;
-
-  const offsets = [];
-  isoList.forEach(iso => {
-    const next = sortedPeriods.find(p => p.start >= iso);
-    if (!next) return;
-    const offset = daysBetween(parseISODate(iso), parseISODate(next.start));
-    if (offset >= 0 && offset <= 14) offsets.push(offset);
-  });
-
-  if (offsets.length < 3) return null;
-  return { avgDaysBefore: average(offsets), count: offsets.length };
-}
-
 /** Zählt Vorkommen (isoList darf Duplikate enthalten -> ein Datum mit mehreren
     Einträgen zählt entsprechend mehrfach) je Zyklusphase und ermittelt die
     häufigste Phase. Generische Basis für "Schmerzen/Symptome/Stimmung nach
@@ -721,26 +697,6 @@ export function computeTimeOfDayMatrix(dayLogsArray, symptomCatalogList, moodCat
   const totalEntries = hourTotals.reduce((a, b) => a + b, 0);
 
   return { rows, hourTotals, maxCell, totalEntries };
-}
-
-/** Kuerzeste sinnvolle Beschreibung, WANN eine Kategorie typischerweise
-    auftritt — nutzt den "Schwerpunkt" (die Stunde, um die sich die meisten
-    Eintraege sammeln) statt eines einfachen Maximums, damit z.B. zwei
-    benachbarte Stunden mit je 3 Eintraegen nicht von einer einzelnen Stunde
-    mit 4 verdraengt werden. Rueckgabe: { peakHour, share } — share ist der
-    Anteil der Eintraege im 3-Stunden-Fenster um peakHour (0-1), also ein Mass
-    dafuer, wie stark gebuendelt die Kategorie auftritt. */
-export function computePeakWindow(hours){
-  const total = hours.reduce((a, b) => a + b, 0);
-  if (!total) return null;
-  let bestHour = 0;
-  let bestSum = -1;
-  for (let h = 0; h < 24; h++){
-    // 3-Stunden-Fenster, zyklisch ueber Mitternacht hinweg
-    const sum = hours[(h + 23) % 24] + hours[h] + hours[(h + 1) % 24];
-    if (sum > bestSum){ bestSum = sum; bestHour = h; }
-  }
-  return { peakHour: bestHour, share: bestSum / total };
 }
 
 /** Zählt, wie oft jede Symptom-/Stimmungs-catalogId über alle Tages-Logs
@@ -1076,85 +1032,6 @@ export function computeUpcomingPatterns(patterns, outlook, today, horizonDays, l
   }).sort((a, b) => a.from - b.from).slice(0, limit ?? 4);
 }
 
-/** Spalten der Heatmap "Beschwerden nach Zyklusabschnitt". */
-export const PHASE_HEATMAP_COLUMNS = ['Periode', 'Follikel', 'Fruchtbar', 'Luteal', 'Kurz davor'];
-
-/** Heatmap-Daten: je Beschwerde (Zeile) Anzahl Tage je Zyklusabschnitt.
-    "Kurz davor" = die letzten 3 Tage vor der nächsten Periode (nur in
-    abgeschlossenen Zyklen bekannt) und zählt dann NICHT mehr zur Lutealphase.
-    Höchstens `limit` Zeilen, häufigste zuerst. share = Anteil je Zeile. */
-export function computePhaseHeatmap(periods, entries, limit){
-  const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
-  if (!sorted.length) return { rows: [] };
-  const { cycleLengths } = computeChartData(sorted);
-  const avgCycleLength = Math.round(average(cycleLengths.map(c => c.length)) ?? APP_DATA.CYCLE_DEFAULTS.AVERAGE_CYCLE_LENGTH);
-  const colIndex = { 'Menstruation': 0, 'Follikelphase': 1, 'Fruchtbares Fenster': 2, 'Lutealphase': 3 };
-
-  const rowMap = new Map();
-  entries.forEach(e => {
-    const phase = classifyPhaseForDate(e.iso, sorted, avgCycleLength);
-    if (!phase) return;
-    let col = colIndex[phase];
-    if (col === 3){
-      const pos = cyclePositionForDate(e.iso, sorted);
-      if (pos && pos.daysBefore !== null && pos.daysBefore <= 3) col = 4;
-    }
-    if (!rowMap.has(e.key)) rowMap.set(e.key, { key: e.key, kind: e.kind, label: e.label, counts: [0, 0, 0, 0, 0] });
-    rowMap.get(e.key).counts[col] += 1;
-  });
-
-  const rows = Array.from(rowMap.values())
-    .map(r => {
-      const total = r.counts.reduce((a, b) => a + b, 0);
-      const peak = r.counts.indexOf(Math.max(...r.counts));
-      return { ...r, total, shares: r.counts.map(c => c / total), peak, peakShare: r.counts[peak] / total };
-    })
-    .filter(r => r.total >= 2)
-    .sort((a, b) => b.total - a.total)
-    .slice(0, limit ?? 8);
-  return { rows };
-}
-
-/** Stimmungsbilanz über den Zyklus: jeder Tag mit Stimmungs-Einträgen bekommt
-    einen Wert (gute − belastende) / (gute + belastende) von −1 bis +1 —
-    Stimmungen ohne Wertung (eigene Einträge) zählen nicht. Die Tage werden
-    nach ihrer RELATIVEN Lage im Zyklus (0 = Periodenbeginn, 1 = nächste
-    Periode) in `binCount` Abschnitte gemittelt, damit unterschiedlich lange
-    Zyklen vergleichbar bleiben. Nur abgeschlossene Zyklen. */
-export function computeMoodBalance(periods, dayLogsArray, moodCatalogList, binCount){
-  const bins = binCount ?? 8;
-  const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
-  const valence = new Map(moodCatalogList.filter(m => m.valence).map(m => [m.id, m.valence]));
-  const sums = new Array(bins).fill(0);
-  const counts = new Array(bins).fill(0);
-  let dayCount = 0;
-
-  dayLogsArray.forEach(day => {
-    let pos = 0, neg = 0;
-    (day.moods || []).forEach(m => {
-      const v = valence.get(m.catalogId);
-      if (v > 0) pos += 1; else if (v < 0) neg += 1;
-    });
-    if (!pos && !neg) return;
-    const cp = cyclePositionForDate(day.date, sorted);
-    if (!cp || cp.cycleLength === null) return;
-    const bin = Math.min(bins - 1, Math.floor((cp.cycleDay - 1) / cp.cycleLength * bins));
-    sums[bin] += (pos - neg) / (pos + neg);
-    counts[bin] += 1;
-    dayCount += 1;
-  });
-
-  const values = sums.map((s, i) => counts[i] ? s / counts[i] : null);
-  const filled = values.filter(v => v !== null).length;
-  let best = null, worst = null;
-  values.forEach((v, i) => {
-    if (v === null) return;
-    if (best === null || v > values[best]) best = i;
-    if (worst === null || v <= values[worst]) worst = i;
-  });
-  return { values, counts, dayCount, filledBins: filled, best, worst };
-}
-
 /** Zusammenhänge zwischen Beschwerden: (a) zwei Einträge, die auffällig oft am
     selben Tag vorkommen, (b) ein Eintrag, nach dem am FOLGETAG ein anderer
     deutlich häufiger auftritt als sonst. Mindestens 3 gemeinsame Vorkommen,
@@ -1208,6 +1085,163 @@ export function computeCorrelations(entries, limit){
   });
 
   return results.sort((x, y) => y.strength - x.strength || y.joint - x.joint).slice(0, max);
+}
+
+/** Welcher Anteil der Zyklen hat an welchem Zyklustag welchen Eintrag? Grundlage
+    für "Dein typischer Zyklus". Verschieden lange Zyklen werden auf `length`
+    Spalten gelegt: die vordere Hälfte zählt ab Periodenbeginn, die hintere
+    rückwärts ab der nächsten Periode. So bleiben "Tag 1" und "2 Tage davor" in
+    jedem Zyklus an derselben Stelle; Tage, die in langen Zyklen dazwischen
+    übrig sind, landen in der ersten hinteren Spalte. Es zählen nur
+    abgeschlossene Zyklen mit mindestens einem Eintrag, ohne Ausreißer.
+    from/to: mittlere Hälfte der Tage, bei anchor 'end' als Tage vor der
+    nächsten Periode, sonst als Zyklustag (wie computeRecurringPatterns()). */
+export function computeTypicalCycle(periods, entries, length){
+  const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
+  const front = Math.ceil(length / 2);
+  const outliers = detectOutlierMask(computeChartData(sorted).cycleLengths.map(c => c.length), 90);
+  const medianPeriod = median(sorted.map(p => daysBetween(parseISODate(p.start), parseISODate(p.end)) + 1)) || 0;
+
+  const activeCycles = new Set();
+  const byKey = new Map();
+  entries.forEach(e => {
+    const pos = cyclePositionForDate(e.iso, sorted);
+    if (!pos || pos.cycleLength === null || outliers[pos.cycleIndex]) return;
+    activeCycles.add(pos.cycleIndex);
+    if (!byKey.has(e.key)){
+      byKey.set(e.key, {
+        key: e.key, kind: e.kind, label: e.label, cycles: new Set(), days: [], before: [],
+        columns: Array.from({ length }, () => new Set())
+      });
+    }
+    const g = byKey.get(e.key);
+    const column = pos.cycleDay <= front ? pos.cycleDay - 1 : Math.max(front, length - pos.daysBefore);
+    g.columns[Math.min(column, length - 1)].add(pos.cycleIndex);
+    g.cycles.add(pos.cycleIndex);
+    g.days.push(pos.cycleDay);
+    g.before.push(pos.daysBefore);
+  });
+
+  const items = Array.from(byKey.values()).map(g => {
+    const anchor = median(g.days) <= medianPeriod + 1 ? 'start' : (median(g.before) <= 10 ? 'end' : 'mid');
+    const values = anchor === 'end' ? g.before : g.days;
+    return {
+      key: g.key, kind: g.kind, label: g.label, hits: g.cycles.size, anchor,
+      from: Math.round(quantile(values, 0.25)), to: Math.round(quantile(values, 0.75)),
+      columns: g.columns.map(c => c.size)
+    };
+  }).sort((a, b) => b.hits - a.hits || a.label.localeCompare(b.label, 'de'));
+  return { cycleCount: activeCycles.size, front, items };
+}
+
+/** Schmerztage und stärkster Schmerz je Zyklus, älteste zuerst, ab dem ersten
+    Zyklus mit einem Schmerz-Eintrag (davor wurde vermutlich noch nichts
+    erfasst). max ist null, wenn nie eine Stärke angegeben wurde.
+    trend vergleicht die Schmerztage der letzten drei abgeschlossenen Zyklen mit
+    den drei davor: 'more' | 'less' | 'same' ab einem Tag Unterschied im
+    Schnitt, null bei weniger als sechs Zyklen. */
+export function computePainPerCycle(periods, dayLogsArray){
+  const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
+  const cycles = sorted.map((p, i) => ({ start: p.start, days: 0, max: null, current: i === sorted.length - 1 }));
+  dayLogsArray.forEach(day => {
+    if (!day.pain || !day.pain.length) return;
+    const pos = cyclePositionForDate(day.date, sorted);
+    if (!pos) return;
+    const c = cycles[pos.cycleIndex];
+    c.days += 1;
+    day.pain.forEach(p => { if (p.intensity != null) c.max = Math.max(c.max ?? 0, p.intensity); });
+  });
+  const first = cycles.findIndex(c => c.days > 0);
+  const used = first === -1 ? [] : cycles.slice(first);
+  const done = used.filter(c => !c.current).map(c => c.days);
+  let trend = null;
+  if (done.length >= 6){
+    const diff = average(done.slice(-3)) - average(done.slice(-6, -3));
+    trend = diff >= 1 ? 'more' : (diff <= -1 ? 'less' : 'same');
+  }
+  return { cycles: used, trend };
+}
+
+/** Tageszeit (Index in APP_DATA.PAIN_TIME_OF_DAY: morgens 5–10, mittags 11–16,
+    abends 17–21 Uhr, sonst nachts). Eine ausdrücklich gewählte Tageszeit geht
+    der Uhrzeit vor. null, wenn beides fehlt. */
+function daypartIndex(entry){
+  if (entry.timeOfDay){
+    const i = APP_DATA.PAIN_TIME_OF_DAY.findIndex(t => t.id === entry.timeOfDay);
+    if (i !== -1) return i;
+  }
+  const hour = loggedHour(entry.loggedAt);
+  if (hour === null) return null;
+  if (hour >= 5 && hour < 11) return 0;
+  if (hour >= 11 && hour < 17) return 1;
+  if (hour >= 17 && hour < 22) return 2;
+  return 3;
+}
+
+/** Wie oft tritt welche Beschwerde zu welcher Tageszeit auf? Nur Schmerzen und
+    Symptome, Stimmungen sind keine Beschwerden. Häufigste zuerst. */
+export function computeDayparts(dayLogsArray, symptomCatalogList){
+  const rows = new Map();
+  const add = (kind, id, label, entry) => {
+    const part = daypartIndex(entry);
+    if (part === null) return;
+    const key = kind + ':' + id;
+    if (!rows.has(key)) rows.set(key, { key, kind, label, counts: [0, 0, 0, 0], total: 0 });
+    rows.get(key).counts[part] += 1;
+    rows.get(key).total += 1;
+  };
+  dayLogsArray.forEach(day => {
+    (day.pain || []).forEach(p => {
+      const cat = APP_DATA.PAIN_CATEGORIES.find(c => c.id === p.category);
+      add('pain', p.category || '_generic', cat ? cat.label : 'Schmerzen', p);
+    });
+    (day.symptoms || []).forEach(s => {
+      const item = symptomCatalogList.find(c => c.id === s.catalogId);
+      add('symptom', s.catalogId, item ? item.label : s.catalogId, s);
+    });
+  });
+  return Array.from(rows.values()).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, 'de'));
+}
+
+/** Tage mit guter und mit belasteter Stimmung in fünf Zyklusabschnitten:
+    während der Periode, drei gleich lange Abschnitte danach, und die letzten
+    fünf Tage vor der nächsten Periode. Ein Tag mit beidem zählt auf beiden
+    Seiten; Stimmungen ohne Wertung (valence) zählen nicht. Nur abgeschlossene
+    Zyklen. best: Abschnitt mit dem höchsten Anteil guter Tage (bei Gleichstand
+    der mit mehr guten Tagen), null ohne einen guten Tag. */
+export function computeMoodSections(periods, dayLogsArray, moodCatalogList){
+  const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
+  const valence = new Map(moodCatalogList.map(m => [m.id, m.valence]));
+  const sections = Array.from({ length: 5 }, () => ({ good: 0, bad: 0 }));
+  let dayCount = 0;
+  dayLogsArray.forEach(day => {
+    const values = (day.moods || []).map(m => valence.get(m.catalogId));
+    const good = values.some(v => v > 0);
+    const bad = values.some(v => v < 0);
+    if (!good && !bad) return;
+    const pos = cyclePositionForDate(day.date, sorted);
+    if (!pos || pos.cycleLength === null) return;
+    let index;
+    if (pos.inPeriod) index = 0;
+    else if (pos.daysBefore <= 5) index = 4;
+    else {
+      const p = sorted[pos.cycleIndex];
+      const periodLength = daysBetween(parseISODate(p.start), parseISODate(p.end)) + 1;
+      const middle = pos.cycleLength - 5 - periodLength;
+      index = 1 + Math.min(2, Math.floor((pos.cycleDay - periodLength - 1) / middle * 3));
+    }
+    if (good) sections[index].good += 1;
+    if (bad) sections[index].bad += 1;
+    dayCount += 1;
+  });
+  const share = s => s.good / (s.good + s.bad);
+  let best = null;
+  sections.forEach((s, i) => {
+    if (!s.good) return;
+    if (best === null || share(s) > share(sections[best])
+      || (share(s) === share(sections[best]) && s.good > sections[best].good)) best = i;
+  });
+  return { sections, dayCount, best };
 }
 
 /* ---------------------------------------------------

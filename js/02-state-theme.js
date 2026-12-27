@@ -21,7 +21,7 @@ import { APP_DATA } from './data/app-data.js';
 /**
  * @type {{
  *   periods: Period[],
- *   currentView: 'calendar'|'chart'|'stats',
+ *   currentView: 'calendar'|'stats',
  *   calendar: { earliestLoaded: {year: number, month: number}|null, latestLoaded: {year: number, month: number}|null, selection: {start: string|null} },
  *   today: Date,
  *   settings: AppSettings,
@@ -33,7 +33,7 @@ export const State = {
   // Geladene Perioden-Einträge: [{ id, start: 'YYYY-MM-DD', end: 'YYYY-MM-DD' }]
   periods: [],
 
-  // Aktive Tab-View: 'calendar' | 'chart' | 'stats'
+  // Aktive Tab-View: 'calendar' | 'stats'
   currentView: 'calendar',
 
   // Kalender-Laufzeitstatus
@@ -76,7 +76,7 @@ export const State = {
 
 /** Volle Symptom-/Stimmungs-Liste (feste Katalog-Einträge + eigene, per
     "+ Eigenes" ergänzte Chips) — einzige Quelle für Sheet-Anzeige UND
-    Label-Auflösung in den Statistiken (08-stats-progress.js/07-chart.js). */
+    Label-Auflösung in den Statistiken (08-stats-progress.js). */
 export function symptomCatalog(){
   return APP_DATA.SYMPTOM_CATEGORIES.concat(State.customItems.symptoms || []);
 }
@@ -181,10 +181,10 @@ export function setNewView(id, on){
 }
 
 /* ---------------------------------------------------
-   SICHTBARKEIT VON STATS-/CHART-ELEMENTEN
-   Jede Karte/Zeile in Stats und Chart kann per langem Druck ausgeblendet
-   werden (siehe attachLongPress() unten, verwendet in 08-stats-progress.js
-   und 07-chart.js) und in den Einstellungen unter "Auswertung anpassen"
+   SICHTBARKEIT DER AUSWERTUNGS-KARTEN
+   Jede Karte der Auswertung kann per langem Druck ausgeblendet
+   werden (siehe attachLongPress() unten, verwendet in 08-stats-progress.js)
+   und in den Einstellungen unter "Auswertung anpassen"
    wieder eingeblendet werden (09-settings.js). Die IDs kommen zentral aus
    APP_DATA.VISIBILITY_GROUPS. Persistiert als Teil von State.settings, also
    über dieselbe loadSettings()/saveSettings()-Ablage wie das Farbschema.
