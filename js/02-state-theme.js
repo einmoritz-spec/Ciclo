@@ -22,7 +22,7 @@ import { APP_DATA } from './data/app-data.js';
  * @type {{
  *   periods: Period[],
  *   currentView: 'calendar'|'chart'|'stats',
- *   calendar: { earliestLoaded: {year: number, month: number}|null, latestLoaded: {year: number, month: number}|null, selection: {start: string|null} },
+ *   calendar: { earliestLoaded: {year: number, month: number}|null, latestLoaded: {year: number, month: number}|null, selection: {start: string|null}, selectedDay: string|null },
  *   today: Date,
  *   settings: AppSettings,
  *   dayLogs: Map<string, DayLog>,
@@ -40,7 +40,8 @@ export const State = {
   calendar: {
     earliestLoaded: null,        // { year, month } ältester geladener Monat
     latestLoaded: null,          // { year, month } neuester geladener Monat
-    selection: { start: null }   // laufende Klick-Auswahl (ISO-Datum) für Perioden-Eingabe
+    selection: { start: null },  // laufende Klick-Auswahl (ISO-Datum) für Perioden-Eingabe
+    selectedDay: null            // angetippter Tag im neuen Kalender (17-kalender-neu.js)
   },
 
   today: new Date(),
@@ -279,8 +280,10 @@ export function wireVisibilityLongPress(root, rerenderFn){
     Toast mit Button: die eigentliche Wirkung (z.B. Ausblenden) passiert erst bei
     Tap auf den Button (action.onConfirm), nicht schon beim Long-Press selbst —
     siehe wireVisibilityLongPress() oben. Bestätigungs-Toasts bleiben länger stehen
-    und sind (anders als reine Hinweis-Toasts) tap-fähig (pointer-events). */
-function showToast(text, action){
+    und sind (anders als reine Hinweis-Toasts) tap-fähig (pointer-events).
+    Es gibt immer nur einen Toast, ein neuer ersetzt den vorigen. */
+export function showToast(text, action){
+  document.querySelectorAll('.visibility-toast').forEach(old => old.remove());
   const el = document.createElement('div');
   el.className = 'visibility-toast' + (action ? ' is-confirm' : '');
 
