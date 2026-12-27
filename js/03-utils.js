@@ -930,6 +930,108 @@ export function computeRecurringPatterns(periods, entries, minCycles){
   return { patterns, cycleCount };
 }
 
+/* ---------------------------------------------------
+   Startseite „Heute“ (14-today.js)
+--------------------------------------------------- */
+
+/** So viele Tage nach dem eingetragenen Ende lässt sich eine Periode auf
+    „Heute“ noch mit einem Tipp bis heute verlängern. */
+const PERIOD_CONTINUE_GAP_DAYS = 3;
+/** So viele der letzten Zyklen bestimmen die Spanne „Bei dir möglich“. */
+const RANGE_CYCLE_COUNT = 12;
+
+/**
+ * Lage am heutigen Tag für die Startseite „Heute“. Baut auf computeCycleStats()
+ * auf, rechnet den erwarteten Start aber bewusst OHNE dessen Verschiebung auf
+ * heute: die Startseite soll sagen können, wie lange die Periode überfällig ist.
+ *
+ * state: 'empty' (keine Periode eingetragen), 'gap' (so lange nichts
+ * eingetragen, dass keine Aussage mehr möglich ist), 'period' (heute ist
+ * Periode), 'ask' (gestern oder kurz davor endete der Eintrag, sie läuft aber
+ * vermutlich noch), 'first' (erst eine Periode, keine Vorhersage), 'waiting',
+ * 'due' (heute erwartet) oder 'overdue'.
+ *
+ * rangeFrom/rangeTo: frühester und spätester Start nach dem kürzesten und
+ * längsten der letzten Zyklen (ohne Ausreißer), null bei weniger als zwei Zyklen.
+ * continuePeriod: Periode, die sich bis heute verlängern lässt.
+ * @param {import('./types.js').Period[]} periods
+ * @param {Date} today
+ */
+export function computeTodayOutlook(periods, today){
+  const todayISO = formatISODate(today);
+  const sorted = periods.filter(p => p.start <= todayISO).sort((a, b) => a.start.localeCompare(b.start));
+  if (!sorted.length) return { state: 'empty', canStartPeriod: true, continuePeriod: null };
+
+  const stats = computeCycleStats(sorted, today);
+  const last = sorted[sorted.length - 1];
+  const lastStart = stats.lastPeriodStart;
+  const cycleDay = stats.currentCycleDay;
+  const maxRange = APP_DATA.CYCLE_DEFAULTS.MAX_SELECTION_RANGE_DAYS;
+
+  const inPeriod = todayISO <= last.end;
+  const daysSinceEnd = daysBetween(parseISODate(last.end), today);
+  const continuePeriod = !inPeriod && daysSinceEnd <= PERIOD_CONTINUE_GAP_DAYS && cycleDay - 1 <= maxRange ? last : null;
+  // Innerhalb der Verlängerungs-Zone des Kalenders wäre eine neue Periode ein
+  // zweiter Start im selben Zyklus und würde die Zykluslängen verfälschen.
+  const canStartPeriod = !inPeriod && !continuePeriod && cycleDay - 1 > maxRange;
+
+  const expected = stats.hasPrediction ? addDays(lastStart, stats.avgCycleLength) : null;
+  const daysUntil = expected ? daysBetween(today, expected) : null;
+
+  let rangeFrom = null, rangeTo = null;
+  const lengths = [];
+  for (let i = 0; i < sorted.length - 1; i++){
+    lengths.push(daysBetween(parseISODate(sorted[i].start), parseISODate(sorted[i + 1].start)));
+  }
+  const outliers = detectOutlierMask(lengths, 90);
+  const recent = lengths.filter((_, i) => !outliers[i]).slice(-RANGE_CYCLE_COUNT);
+  if (recent.length >= 2){
+    rangeFrom = addDays(lastStart, Math.min(...recent));
+    rangeTo = addDays(lastStart, Math.max(...recent));
+  }
+
+  let state;
+  if (inPeriod) state = 'period';
+  else if (continuePeriod && cycleDay <= stats.avgPeriodLength) state = 'ask';
+  else if (!expected) state = cycleDay > 90 ? 'gap' : 'first';
+  else if (-daysUntil > stats.avgCycleLength) state = 'gap';
+  else if (daysUntil > 0) state = 'waiting';
+  else state = daysUntil === 0 ? 'due' : 'overdue';
+
+  const lastLength = daysBetween(lastStart, parseISODate(last.end)) + 1;
+  return {
+    state, cycleDay, canStartPeriod, continuePeriod,
+    expected, daysUntil, rangeFrom, rangeTo,
+    avgCycleLength: stats.avgCycleLength,
+    lastPeriodStart: lastStart,
+    periodLength: inPeriod || state === 'ask' ? Math.max(lastLength, stats.avgPeriodLength) : lastLength,
+    fertileFromDay: daysBetween(lastStart, stats.fertileStart) + 1,
+    fertileToDay: daysBetween(lastStart, stats.fertileEnd) + 1
+  };
+}
+
+/** Übersetzt die Muster aus computeRecurringPatterns() in Kalendertage ab heute:
+    was in den nächsten `horizonDays` Tagen typischerweise ansteht. `isNow` heißt,
+    der übliche Zeitraum hat schon begonnen. Sortiert nach Beginn. */
+export function computeUpcomingPatterns(patterns, outlook, today, horizonDays, limit){
+  if (!outlook.lastPeriodStart || outlook.state === 'gap') return [];
+  // Bei überfälliger Periode ist der früheste noch mögliche Start heute.
+  const nextStart = outlook.expected && outlook.daysUntil < 0 ? today : outlook.expected;
+  const todayISO = formatISODate(today);
+  const horizonISO = formatISODate(addDays(today, horizonDays ?? 14));
+
+  const windows = p => {
+    if (p.anchor === 'end') return nextStart ? [[addDays(nextStart, -p.to), addDays(nextStart, -p.from)]] : [];
+    return [outlook.lastPeriodStart, nextStart].filter(Boolean)
+      .map(start => [addDays(start, p.from - 1), addDays(start, p.to - 1)]);
+  };
+  return patterns.flatMap(p => {
+    const win = windows(p).find(([, to]) => formatISODate(to) >= todayISO);
+    if (!win || formatISODate(win[0]) > horizonISO) return [];
+    return [{ key: p.key, kind: p.kind, label: p.label, from: win[0], to: win[1], isNow: formatISODate(win[0]) <= todayISO }];
+  }).sort((a, b) => a.from - b.from).slice(0, limit ?? 4);
+}
+
 /** Zusammenhänge zwischen Beschwerden: (a) zwei Einträge, die auffällig oft am
     selben Tag vorkommen, (b) ein Eintrag, nach dem am FOLGETAG ein anderer
     deutlich häufiger auftritt als sonst. Mindestens 3 gemeinsame Vorkommen,

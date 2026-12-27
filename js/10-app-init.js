@@ -1,7 +1,7 @@
 import { loadCustomItems, loadDayLogs, loadPeriods, loadSettings } from './01-storage.js';
 import { State, applyColorScheme } from './02-state-theme.js';
-import { renderCalendarView } from './04-calendar.js';
 import { renderViewByState, replaceView } from './05-navigation.js';
+import { isTodayEnabled } from './14-today.js';
 import { APP_DATA } from './data/app-data.js';
 // Reiner Seiteneffekt-Import: registriert den PWA-Update-Mechanismus
 // (initUpdateMechanism(), 11-update.js). index.html lädt nur noch DIESE Datei
@@ -47,8 +47,9 @@ export function initApp(){
   if (history.state && history.state.view){
     renderViewByState(history.state);
   } else {
-    replaceView('calendar');
-    renderCalendarView();
+    const view = isTodayEnabled() ? 'today' : 'calendar';
+    replaceView(view);
+    renderViewByState({ view });
   }
 }
 

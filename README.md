@@ -30,6 +30,7 @@ js/09-settings.js       Einstellungen
 js/10-app-init.js       App-Init (lädt transitiv alle anderen Module)
 js/11-update.js         PWA-Update-Mechanismus
 js/13-search.js         Suche ("Wann hatte ich …?") über alle Einträge
+js/14-today.js          Startseite "Heute" (in den Einstellungen anschaltbar)
 sw.js                   Service Worker (Cache-First, offlinefähig)
 ```
 
