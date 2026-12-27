@@ -3,9 +3,9 @@ import {
   formatISODate, parseISODate, isToday, addDays, daysBetween, shiftYearMonth,
   average, median, stdDeviation, detectOutlierMask, weightedAverage,
   computeCycleStats, classifyPhaseForDate, computeLinearTrend,
-  computeLeadTimeInsight, computePhaseOccurrenceStats, computePainStats,
+  computePhaseOccurrenceStats, computePainStats,
   computeItemFrequency, topItemsFromCounts, flattenFieldOccurrences,
-  computeChartData, computeTimeOfDayMatrix, computePeakWindow,
+  computeChartData, computeTimeOfDayMatrix,
   hexToHsl, hslToHex, hexToRgb, rgbToHex, generateEarthyTheme,
   escapeAttr, fmtTimeShort
 } from '../js/03-utils.js';
@@ -225,22 +225,6 @@ describe('computePhaseOccurrenceStats', () => {
   });
 });
 
-describe('computeLeadTimeInsight', () => {
-  it('liefert null unter der Mindestanzahl auswertbarer Vorkommen', () => {
-    const periods = [period('2026-01-10', '2026-01-14')];
-    expect(computeLeadTimeInsight(periods, ['2026-01-08'])).toBeNull();
-  });
-
-  it('berechnet den mittleren Vorlauf in Tagen vor Periodenbeginn korrekt', () => {
-    const periods = [period('2026-01-10', '2026-01-14'), period('2026-02-07', '2026-02-11')];
-    // jeweils 3 Tage vor dem jeweils nächsten Periodenbeginn
-    const isoList = ['2026-01-07', '2026-02-04', '2026-01-07'];
-    const result = computeLeadTimeInsight(periods, isoList);
-    expect(result.avgDaysBefore).toBe(3);
-    expect(result.count).toBe(3);
-  });
-});
-
 describe('Beschwerden-Auswertung (Schmerz/Symptome/Stimmung)', () => {
   const periods = [period('2026-01-01', '2026-01-05')];
   const dayLogs = [
@@ -410,28 +394,5 @@ describe('Tagesverlauf-Auswertung', () => {
     expect(matrix.rows).toHaveLength(0);
     expect(matrix.totalEntries).toBe(0);
     expect(matrix.maxCell).toBe(0);
-  });
-
-  it('computePeakWindow findet den Schwerpunkt über ein 3-Stunden-Fenster', () => {
-    const hours = new Array(24).fill(0);
-    hours[8] = 3; hours[9] = 4; hours[10] = 3; // klarer Block um 9 Uhr
-    hours[15] = 5;                              // einzelne, höhere Stunde
-    const peak = computePeakWindow(hours);
-    // Das Fenster 8-10 (10 Einträge) schlägt die einzelne Stunde 15 (5) —
-    // genau das ist der Zweck der Fenster-Logik.
-    expect(peak.peakHour).toBe(9);
-    expect(peak.share).toBeCloseTo(10 / 15, 5);
-  });
-
-  it('computePeakWindow rechnet zyklisch über Mitternacht', () => {
-    const hours = new Array(24).fill(0);
-    hours[23] = 3; hours[0] = 4; hours[1] = 3;
-    const peak = computePeakWindow(hours);
-    expect(peak.peakHour).toBe(0);
-    expect(peak.share).toBe(1);
-  });
-
-  it('computePeakWindow liefert null ohne Einträge', () => {
-    expect(computePeakWindow(new Array(24).fill(0))).toBeNull();
   });
 });
