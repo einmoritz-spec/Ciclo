@@ -380,7 +380,7 @@ function overviewHTML(){
       pageRowHTML('scheme', '', scheme.label) +
       pageRowHTML('visibility', 'Karten ein- und ausblenden'))}
     ${newViews.length ? groupHTML('Neue Ansichten',
-      newViews.map(v => switchRowHTML(v.label, v.hint, 'data-new-view', v.id, isNewViewOn(/** @type {'newHome'|'newEntry'|'newCalendar'} */ (v.id)))).join('')) : ''}
+      newViews.map(v => switchRowHTML(v.label, v.hint, 'data-new-view', v.id, isNewViewOn(/** @type {'newHome'|'newEntry'} */ (v.id)))).join('')) : ''}
     ${groupHTML('Deine Daten', `
       <button type="button" class="settings-row" id="exportBtn">
         <span class="settings-row-text">Sicherung speichern<small>Alle Einträge und Einstellungen als Datei</small></span>

@@ -23,7 +23,7 @@ import { APP_DATA } from './data/app-data.js';
  * @type {{
  *   periods: Period[],
  *   currentView: 'calendar'|'stats',
- *   calendar: { earliestLoaded: {year: number, month: number}|null, latestLoaded: {year: number, month: number}|null, selection: {start: string|null}, selectedDay: string|null },
+ *   calendar: { earliestLoaded: {year: number, month: number}|null, latestLoaded: {year: number, month: number}|null, selection: {start: string|null} },
  *   today: Date,
  *   settings: AppSettings,
  *   dayLogs: Map<string, DayLog>,
@@ -42,7 +42,6 @@ export const State = {
     earliestLoaded: null,        // { year, month } ältester geladener Monat
     latestLoaded: null,          // { year, month } neuester geladener Monat
     selection: { start: null },  // laufende Klick-Auswahl (ISO-Datum) für Perioden-Eingabe
-    selectedDay: null            // angetippter Tag im neuen Kalender (17-kalender-neu.js)
   },
 
   today: new Date(),
@@ -54,13 +53,13 @@ export const State = {
   // (detailed) erfasst wird, siehe openDayDetailSheet() in 04-calendar.js.
   // hiddenItems: Array von IDs aus APP_DATA.VISIBILITY_GROUPS, die per langem Druck
   // ausgeblendet wurden (siehe hideItem()/showItem() unten).
-  // newHome/newEntry/newCalendar: Schalter für die neuen Ansichten, siehe
+  // newHome/newEntry: Schalter für die neuen Ansichten, siehe
   // isNewViewOn()/setNewView() unten.
   // uiStyle: 'classic' | 'soft' (weiches Design, css/weich.css), siehe setUiStyle().
   // softAccent/favoriteColors: Akzentfarbe des weichen Designs und eigene Favoriten.
   // Wird in initApp() (10-app-init.js) mit dem gespeicherten Wert aus loadSettings()
   // überschrieben; die Defaults hier gelten nur für Erstinstallationen.
-  settings: { colorScheme: 'system', themePreset: 'wald', detailLevel: 'quick', hiddenItems: [], newHome: false, newEntry: false, newCalendar: false, uiStyle: 'classic', softAccent: SOFT_ACCENT_DEFAULT, favoriteColors: [] },
+  settings: { colorScheme: 'system', themePreset: 'wald', detailLevel: 'quick', hiddenItems: [], newHome: false, newEntry: false, uiStyle: 'classic', softAccent: SOFT_ACCENT_DEFAULT, favoriteColors: [] },
 
   // Map von ISO-Datum -> Tages-Log ({ date, pain: [...], symptoms: [...], moods: [...] }),
   // befüllt in initApp() aus loadDayLogs() (01-storage.js). pain ist ein Array,
@@ -238,13 +237,13 @@ export function applyThemePreset(presetId){
 /** Ist eine der neuen Ansichten eingeschaltet? Einzige Abfrage-Stelle für die
     Schalter aus APP_DATA.NEW_VIEWS — nur ein ausdrückliches true zählt, alles
     andere (fehlt, altes Backup) heißt "wie bisher".
-    @param {'newHome'|'newEntry'|'newCalendar'} id */
+    @param {'newHome'|'newEntry'} id */
 export function isNewViewOn(id){
   return State.settings[id] === true;
 }
 
 /** Schaltet eine neue Ansicht ein oder aus und speichert die Wahl.
-    @param {'newHome'|'newEntry'|'newCalendar'} id
+    @param {'newHome'|'newEntry'} id
     @param {boolean} on */
 export function setNewView(id, on){
   State.settings[id] = on === true;

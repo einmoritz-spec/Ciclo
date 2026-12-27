@@ -39,7 +39,6 @@ const APP_SHELL = [
   './js/14-today.js',
   './js/15-perioden.js',
   './js/16-tag-erfassen.js',
-  './js/17-kalender-neu.js',
   './js/18-weiche-farben.js',
   './js/19-farbwaehler.js',
   './icons/icon192.png',

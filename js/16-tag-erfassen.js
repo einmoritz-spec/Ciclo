@@ -1,7 +1,7 @@
 import { addCustomMood, addCustomSymptom, addMoodOccurrence, addPainEntry, addSymptomOccurrence, emptyDayEntry, removeMoodOccurrence, removePainEntry, removeSymptomOccurrence, restoreDayItems, setDayNote, updatePainEntry } from './01-storage.js';
 import { State, moodCatalog, showToast, symptomCatalog } from './02-state-theme.js';
 import { computeItemFrequency, daysBetween, escapeAttr, formatISODate, parseISODate } from './03-utils.js';
-import { markBleedingAndSave, periodActionFor, periodOn, periodRangeLabel, unmarkBleedingAndSave } from './15-perioden.js';
+import { canMarkBleeding, markBleedingAndSave, periodOn, periodRangeLabel, unmarkBleedingAndSave } from './15-perioden.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -39,7 +39,7 @@ const chip = (key, label, on, extra = '') =>
 function periodCardHTML(iso){
   const today = formatISODate(new Date());
   const period = periodOn(State.periods, iso);
-  if (!period && !periodActionFor(State.periods, iso, today)) return '';
+  if (!canMarkBleeding(State.periods, iso, today)) return '';
   const info = period
     ? `<p class="entry-hint">Tag ${daysBetween(parseISODate(period.start), parseISODate(iso)) + 1}, eingetragen: ${periodRangeLabel(period)}</p>` : '';
   return `<h3>Periode</h3>

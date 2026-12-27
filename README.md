@@ -22,7 +22,6 @@ js/03-utils.js          Reine Rechenfunktionen (Datum, Zyklus-Vorhersage, Stats)
 js/04-calendar.js       Kalender-View + Tages-Erfassungs-Sheet
 js/15-perioden.js       Perioden ändern mit Rückgängig (neue Ansichten)
 js/16-tag-erfassen.js   Neues Eintragen (Schalter in den Einstellungen)
-js/17-kalender-neu.js   Neuer Kalender (Schalter in den Einstellungen)
 js/18-weiche-farben.js  Abstufungen der Akzentfarbe im weichen Design
 js/19-farbwaehler.js    Farbwähler für eine eigene Akzentfarbe
 js/05-navigation.js     Bottom-Nav + Zurück-Taste
