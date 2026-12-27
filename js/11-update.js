@@ -54,7 +54,10 @@ const JS_MODULE_FILES = [
   './js/08-stats-progress.js',
   './js/09-settings.js',
   './js/10-app-init.js',
-  './js/11-update.js'
+  './js/11-update.js',
+  './js/15-perioden.js',
+  './js/16-tag-erfassen.js',
+  './js/17-kalender-neu.js'
 ];
 
 /** Liste aller App-Shell-URLs, die beim Hard-Update am HTTP-Cache vorbei neu

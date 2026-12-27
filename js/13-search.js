@@ -3,7 +3,7 @@ import {
   addDays, buildSearchOccurrences, cyclePositionForDate, escapeAttr, filterOccurrences, fmtTimeShort,
   formatISODate, getMonthLabel, groupOccurrencesByDay, parseISODate, searchableItems, summarizeOccurrences
 } from './03-utils.js';
-import { openDayDetailSheet } from './04-calendar.js';
+import { openDayEntry } from './04-calendar.js';
 import { pushView } from './05-navigation.js';
 import { APP_DATA } from './data/app-data.js';
 
@@ -318,7 +318,7 @@ function wireSearchBody(){
   });
   body.querySelectorAll('[data-day]').forEach(btn => {
     btn.addEventListener('click', () => {
-      openDayDetailSheet(/** @type {HTMLElement} */ (btn).dataset.day, () => renderSearchBody());
+      openDayEntry(/** @type {HTMLElement} */ (btn).dataset.day, () => renderSearchBody());
     });
   });
   const more = document.getElementById('searchMoreBtn');
