@@ -1574,19 +1574,30 @@ button{
 }
 .nav-tab{
   flex: 1 1 0;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14px 0;
-  color: var(--color-nav-inactive);
+  gap: 3px;
+  min-height: 58px;
+  padding: 8px 4px;
+  color: var(--color-text-muted);
 }
+.nav-tab-icon{ display: flex; }
 .nav-tab-icon svg{
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
+}
+.nav-tab-label{
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 600;
 }
 .nav-tab.is-active{
   color: var(--color-accent);
 }
+.nav-tab.is-active .nav-tab-label{ font-weight: 800; }
 
 /* ---------- PDF-Bericht (Einstellungen -> Bericht) ----------
    #printReportRoot liegt außerhalb von #app und ist normal unsichtbar; erst im
