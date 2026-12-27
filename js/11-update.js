@@ -55,6 +55,7 @@ const JS_MODULE_FILES = [
   './js/09-settings.js',
   './js/10-app-init.js',
   './js/11-update.js',
+  './js/12-installhinweis.js',
   './js/13-search.js',
   './js/14-today.js'
 ];
@@ -142,7 +143,7 @@ function wireUpdateToast(){
 /** Zeigt einmalig den Hinweis-Banner nach einem abgeschlossenen Hard-Update
     (Marker siehe setHardUpdatePending()/consumeHardUpdatePending(), 01-
     storage.js). "Einstellungen"-Button führt zur bestehenden Backup-Import-
-    Funktion (Einstellungen -> Backup importieren, 09-settings.js) statt hier
+    Funktion (Einstellungen -> Sicherung einspielen, 09-settings.js) statt hier
     eine zweite Import-Ecke zu bauen. */
 function showPostHardUpdateBanner(){
   if (!consumeHardUpdatePending()) return;
