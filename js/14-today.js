@@ -187,7 +187,11 @@ function renderTodayContent(){
 
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   on('todayCalendarBtn', () => goCalendar());
-  on('todayEntryBtn', () => openDayEntry(iso, renderTodayContent));
+  on('todayEntryBtn', () => {
+    // Beim Eintragen kann sich auch die Periode ändern, dann passt „Rückgängig“ nicht mehr.
+    lastChange = null;
+    openDayEntry(iso, renderTodayContent);
+  });
   on('todayStartBtn', () => setPeriodToday(outlook, iso));
   on('todayContinueBtn', () => setPeriodToday(outlook, iso));
   on('todayUndoBtn', () => { lastChange.undo(); lastChange = null; renderTodayContent(); });
