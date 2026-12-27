@@ -674,6 +674,9 @@ export function openDayDetailSheet(iso, onClose){
   wireDaySheetBody();
 }
 
+/** Öffnet die Tages-Erfassung von außerhalb des Kalenders (Startseite „Heute“). */
+export function openDayEntry(iso, onClose){ openDayDetailSheet(iso, onClose); }
+
 function closeDaySheet(){
   const backdrop = document.getElementById('daySheetBackdrop');
   if (backdrop && daySheetISO){

@@ -3,6 +3,7 @@ import { renderImportView } from './06-import.js';
 import { renderStatsView } from './08-stats-progress.js';
 import { goSettings, renderSettingsView } from './09-settings.js';
 import { goSearch, renderSearchView } from './13-search.js';
+import { goToday, isTodayEnabled, renderTodayView } from './14-today.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -26,6 +27,7 @@ export function replaceView(view){
     renderViewByState(). */
 function navTabs(){
   return [
+    ...(isTodayEnabled() ? [{ id: 'today', label: 'Heute', icon: APP_DATA.ICONS.NAV_TODAY, go: goToday }] : []),
     { id: 'calendar', label: 'Kalender', icon: APP_DATA.ICONS.NAV_CALENDAR, go: goCalendar },
     { id: 'stats', label: 'Auswertung', icon: APP_DATA.ICONS.NAV_CHART, go: goStats }
   ];
@@ -52,7 +54,7 @@ export function wireBottomNav(){
   });
 }
 
-/** Logo-Button oben links auf den Haupt-Tabs (Kalender/Auswertung) —
+/** Logo-Button oben links auf den Haupt-Tabs (Heute/Kalender/Auswertung) —
     zeigt das ausgeschnittene Bienen-Logo (icons/logo-bee.png, freigestelltes
     PNG mit transparentem Hintergrund) statt eines Text-Schriftzugs. Bleibt
     ein <button>, damit Klickverhalten/aria-label wie zuvor funktionieren
@@ -66,10 +68,13 @@ export function appLogoButtonHTML(id){
 /* Klick auf das Logo oben links: auf dem Kalender selbst nur zum
    aktuellen Monat zurueckscrollen (kein unnoetiger Re-Render/History-Eintrag),
    von der Auswertung aus normal zum Kalender wechseln (der scrollt beim Rendern
-   ohnehin automatisch zum aktuellen Monat, siehe renderCalendarView()). */
+   ohnehin automatisch zum aktuellen Monat, siehe renderCalendarView()). Ist
+   die Startseite „Heute“ eingeschaltet, führt das Logo stattdessen dorthin. */
 export function goCalendarHome(){
   if (document.getElementById('calendarScroll')){
     scrollToCurrentMonth();
+  } else if (isTodayEnabled()){
+    goToday();
   } else {
     goCalendar();
   }
@@ -93,6 +98,8 @@ function goStats(push){ if (push !== false) pushView('stats'); renderStatsView()
 
 export function renderViewByState(state){
   switch (state.view){
+    // Nach dem Ausschalten kann „Heute“ noch im Verlauf stehen.
+    case 'today': if (isTodayEnabled()) renderTodayView(); else renderCalendarView(); break;
     // 'chart': früherer eigener Reiter, kann nach einem Update noch im Verlauf stehen.
     case 'chart':
     case 'stats': renderStatsView(); break;

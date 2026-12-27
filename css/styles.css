@@ -692,6 +692,179 @@ button{
   margin-top: 0;
 }
 
+/* ---------- Heute (optionale Startseite, 14-today.js) ---------- */
+.today-scroll{
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px 28px;
+}
+.today-scroll > * + *{ margin-top: 14px; }
+.today-scroll h1,
+.today-scroll h2,
+.today-scroll p,
+.today-list{
+  margin: 0;
+  padding: 0;
+}
+.today-hero{
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--color-header-bg);
+  color: var(--color-header-text);
+}
+.today-hero h1{
+  font-size: 29px;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.today-hero p{
+  font-size: 14px;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+.today-timeline{ margin-top: 8px; }
+.today-timeline-bar{
+  position: relative;
+  height: 16px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-header-text) 20%, transparent);
+}
+.today-timeline-bar i{
+  position: absolute;
+  inset-block: 0;
+  border-radius: 5px;
+}
+.today-timeline .is-period{ background: var(--color-period-bg); }
+:root[data-theme="dark"] .today-timeline .is-period{ background: var(--color-period-text); }
+.today-timeline i.is-fertile{ background: var(--color-brand); }
+.today-timeline-bar b{
+  position: absolute;
+  top: -6px;
+  width: 4px;
+  height: 28px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--color-header-text);
+  box-shadow: 0 0 0 2px var(--color-header-bg);
+}
+.today-timeline-labels{
+  position: relative;
+  margin-top: 9px;
+  font-size: 13px;
+  line-height: 1.3;
+  opacity: 0.85;
+}
+.today-timeline-labels .is-fertile{
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.today-card{
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+.today-card h2{
+  font-size: 17px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--color-text-heading);
+}
+.today-scroll .today-sub{
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-day);
+}
+.today-list{ list-style: none; }
+.today-row{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  font-size: 15px;
+}
+.today-row b{
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-heading);
+}
+.today-row span{
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: var(--color-text-day);
+}
+.today-dot{
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-text-heading);
+}
+.today-dot--pain{ background: var(--color-pain); }
+.today-dot--mood{ background: var(--color-mood, var(--color-text-heading)); }
+.today-dot--symptom{ background: var(--color-accent); }
+.today-note{
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.today-actions{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.today-btn{
+  flex: 1 1 130px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--color-text-heading);
+  color: var(--color-surface);
+  font-size: 15px;
+  font-weight: 700;
+}
+.today-btn--quiet{
+  background: var(--color-bg);
+  color: var(--color-text-heading);
+}
+.today-btn--hero{
+  background: var(--color-header-text);
+  color: var(--color-header-bg);
+}
+.today-change{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.today-change button{
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-heading);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.today-btn:focus-visible,
+.today-change button:focus-visible{
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 /* ---------- Import ---------- */
 .import-scroll{
   flex: 1 1 auto;
