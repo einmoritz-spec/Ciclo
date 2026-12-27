@@ -10,22 +10,15 @@ import { APP_DATA } from './data/app-data.js';
 /* ---------------------------------------------------
    EINSTELLUNGEN
    Eigener Sub-Flow wie 06-import.js (kein Bottom-Nav-Tab, eigener Zurück-
-   Header), erreichbar über das Drei-Punkte-Icon oben rechts auf allen drei
-   Haupt-Tabs (Kalender/Chart/Stats). Drei Bereiche:
-   1. Design: Hell/Dunkel/System-Farbschema (applyColorScheme(), 02-state-
-      theme.js) sowie ein Farbthema aus APP_DATA.THEME_PRESETS (Sand/Wald/Ton/
-      Stein — jeweils ein kompletter Hell- UND Dunkel-Variablensatz, angewendet
-      über applyThemePreset()/reapplyThemePresetVars(), 02-state-theme.js).
-   2. Export & Import: JSON-Vollbackup (exportAllData()/importAllData() aus
-      01-storage.js) sowie Zugriff auf den bestehenden Drip-CSV-Import
-      (06-import.js) — der hatte zuvor ein eigenes Icon im Kalender-Header,
-      das jetzt hier gebündelt ist.
-   3. Bericht: druckfertige PDF-Zusammenfassung (Diagramme + Kennzahlen) für
-      einen wählbaren Zeitraum. Bewusst OHNE PDF-Bibliothek umgesetzt — die
-      App bleibt eine einzelne, offlinefähige HTML-Datei ohne CDN-Abhängigkeit.
-      Stattdessen wird ein druckfertiger Report ins DOM gerendert und über den
-      nativen Druckdialog (window.print(), siehe @media print in css/styles.css)
-      als PDF speicherbar gemacht — funktioniert auf Android/Desktop/iOS gleich.
+   Header), erreichbar über das Drei-Punkte-Icon oben rechts. Eine Übersicht
+   mit Gruppen (Neue Ansichten, Erfassen, Aussehen, Deine Daten), alle Details
+   liegen eine Ebene tiefer auf eigenen Unterseiten (SETTINGS_PAGES unten).
+   Welche Unterseite offen ist, steht in history.state.page — so führen die
+   Zurück-Taste und ein Neuladen von selbst an die richtige Stelle.
+
+   Der Bericht kommt bewusst OHNE PDF-Bibliothek aus: ein druckfertiger Report
+   wird ins DOM gerendert und über den nativen Druckdialog (window.print(),
+   siehe @media print in css/styles.css) als PDF speicherbar gemacht.
 --------------------------------------------------- */
 
 // Welcher eigene Symptom-/Stimmungs-Chip gerade im "Eigene Kategorien"-
@@ -37,12 +30,29 @@ let editingCustomItem = null;
 // customThemeRowHTML()/customPaletteHTML() weiter unten).
 let showCustomPalette = false;
 
-function colorSchemeOptionHTML(value, label, current){
-  return `<button type="button" class="settings-pill${value === current ? ' is-active' : ''}" data-scheme="${value}">${label}</button>`;
-}
+const COLOR_SCHEMES = [
+  { id: 'light', label: 'Hell' },
+  { id: 'dark', label: 'Dunkel' },
+  { id: 'system', label: 'System', hint: 'Richtet sich nach deinem Gerät' }
+];
 
-function detailLevelOptionHTML(value, label, current){
-  return `<button type="button" class="settings-pill${value === current ? ' is-active' : ''}" data-detail-level="${value}">${label}</button>`;
+const DETAIL_LEVELS = [
+  { id: 'quick', label: 'Nur Schmerztage', short: 'Nur Schmerztage', hint: 'Langes Drücken auf einen Tag markiert ihn als Schmerztag.' },
+  { id: 'detailed', label: 'Schmerzen, Symptome und Stimmung', short: 'Schmerzen, Symptome, Stimmung', hint: 'Langes Drücken auf einen Tag öffnet die Eingabe mit Art, Stärke und Tageszeit.' }
+];
+
+/** Auswahl mit genau einer aktiven Zeile (Häkchen rechts). */
+function choiceListHTML(options, currentId, dataAttr){
+  return `
+    <div class="settings-card settings-list" role="radiogroup">
+      ${options.map(o => `
+        <button type="button" class="settings-row" role="radio" aria-checked="${o.id === currentId}" ${dataAttr}="${o.id}">
+          <span class="settings-row-text">${o.label}${o.hint ? `<small>${o.hint}</small>` : ''}</span>
+          <span class="settings-row-check">${APP_DATA.ICONS.CHECK}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
 }
 
 /** Eine Zeile in der Farbthema-Liste: 3-Streifen-Vorschau (aus preset.swatch),
@@ -99,7 +109,7 @@ function customPaletteHTML(){
   const chosenColor = State.settings.customThemeColor;
   return `
     <div class="custom-palette">
-      <p class="settings-text">Wähle einen Farbton — Akzent-, Hell- und Dunkel-Variante werden automatisch dazu erzeugt.</p>
+      <p class="settings-text">Wähle einen Farbton. Die passenden hellen und dunklen Farben entstehen automatisch.</p>
       <div class="custom-palette-grid">
         ${APP_DATA.EARTHY_PALETTE.map(hex => `
           <button type="button" class="custom-palette-swatch${chosenColor === hex ? ' is-selected' : ''}" data-color="${hex}" style="background:${hex}" aria-label="Farbe ${hex}"></button>
@@ -120,30 +130,15 @@ function defaultReportRange(){
   return { fromISO, toISO };
 }
 
-/** Eine Zeile in der "Sichtbare Bereiche"-Liste (Einstellungen -> Sichtbare
-    Bereiche). Checkbox-Zustand kommt direkt aus isItemHidden() (02-state-
-    theme.js) — dieselbe Quelle, die auch beim Rendern von Stats/Chart
-    entscheidet, ob eine Karte gezeigt wird. */
-function visibilityRowHTML(item){
-  const visible = !isItemHidden(item.id);
+/** Schalterzeile mit Titel, optionalem Hinweis und einem data-Attribut, an dem
+    wireSettingsView() erkennt, was geschaltet wird. */
+function switchRowHTML(label, hint, dataAttr, id, on){
   return `
-    <label class="visibility-row">
-      <input type="checkbox" class="visibility-row-checkbox" data-vis-id="${item.id}" ${visible ? 'checked' : ''}>
-      <span class="visibility-row-label">${item.label}</span>
+    <label class="switch-row">
+      <span class="switch-row-text">${label}${hint ? `<small>${hint}</small>` : ''}</span>
+      <input type="checkbox" role="switch" class="switch-input" ${dataAttr}="${id}" ${on ? 'checked' : ''}>
     </label>
   `;
-}
-
-/** Die komplette "Sichtbare Bereiche"-Liste, gruppiert nach Themenbereich
-    (APP_DATA.VISIBILITY_GROUPS) statt einer einzigen langen, unsortierten
-    Liste — mit knapp 20 Elementen inzwischen sonst schwer zu überblicken. */
-function visibilityGroupsHTML(){
-  return APP_DATA.VISIBILITY_GROUPS.map(group => `
-    <p class="settings-subheading">${group.label}</p>
-    <div class="visibility-list">
-      ${group.items.map(visibilityRowHTML).join('')}
-    </div>
-  `).join('');
 }
 
 /** Eine Zeile in "Eigene Kategorien" (Einstellungen -> Beschwerden): zeigt
@@ -163,114 +158,95 @@ function customItemRowHTML(field, item){
   }
   return `
     <div class="custom-item-row" data-field="${field}" data-id="${item.id}">
-      <span class="custom-item-label">${item.label}</span>
+      <span class="custom-item-label">${escapeAttr(item.label)}</span>
       <button type="button" class="custom-item-rename-btn" data-field="${field}" data-id="${item.id}" aria-label="Umbenennen">✎</button>
       <button type="button" class="custom-item-delete-btn" data-field="${field}" data-id="${item.id}" aria-label="Löschen">×</button>
     </div>
   `;
 }
 
-/** "Eigene Kategorien": eigene, per "+ Eigenes" im Tages-Sheet angelegte
-    Symptom-/Stimmungs-Chips (State.customItems, siehe 02-state-theme.js) lassen
-    sich hier umbenennen oder löschen — die feste Grundliste (APP_DATA.
-    SYMPTOM_CATEGORIES/MOOD_CATEGORIES) ist bewusst nicht bearbeitbar. Kommt
-    leer zurück, solange noch keine eigenen Chips angelegt wurden. */
-function customCategoriesSectionHTML(){
-  const hasCustom = State.customItems.symptoms.length || State.customItems.moods.length;
-  if (!hasCustom) return '';
-  return `
-    <section class="settings-section">
-      <h2 class="settings-heading">Eigene Kategorien</h2>
-      <p class="settings-text">Per "+ Eigenes" im Tages-Sheet angelegte Symptome/Stimmungen — hier umbenennen oder entfernen.</p>
-      ${State.customItems.symptoms.length ? `
-        <p class="settings-subheading">Symptome</p>
-        <div class="custom-item-list">${State.customItems.symptoms.map(i => customItemRowHTML('symptoms', i)).join('')}</div>
-      ` : ''}
-      ${State.customItems.moods.length ? `
-        <p class="settings-subheading">Stimmung</p>
-        <div class="custom-item-list">${State.customItems.moods.map(i => customItemRowHTML('moods', i)).join('')}</div>
-      ` : ''}
-    </section>
-  `;
+/* ---------- Unterseiten ---------- */
+
+function entryPageHTML(){
+  return choiceListHTML(DETAIL_LEVELS, State.settings.detailLevel || 'quick', 'data-detail-level');
 }
 
-/** Schalter für die neuen Ansichten (APP_DATA.NEW_VIEWS). Zeigt nur Ansichten,
-    die schon eingebaut sind (ready) — ohne solche bleibt der Abschnitt weg. */
-function newViewsSectionHTML(){
-  const views = APP_DATA.NEW_VIEWS.filter(v => v.ready);
-  if (!views.length) return '';
-  return `
-    <section class="settings-section">
-      <h2 class="settings-heading">Neue Ansichten</h2>
-      ${views.map(v => `
-        <label class="switch-row">
-          <span class="switch-row-text">${v.label}<small>${v.hint}</small></span>
-          <input type="checkbox" role="switch" class="switch-input" data-new-view="${v.id}" ${isNewViewOn(v.id) ? 'checked' : ''}>
-        </label>
-      `).join('')}
-    </section>
-  `;
-}
-
-function settingsContentHTML(){
-  const settings = loadSettings();
-  const currentScheme = settings.colorScheme || 'system';
-  const currentPreset = settings.themePreset || APP_DATA.DEFAULT_THEME_PRESET_ID;
-  const currentDetailLevel = settings.detailLevel || 'quick';
-  const { fromISO, toISO } = defaultReportRange();
-
-  return `
-    ${newViewsSectionHTML()}
-    <section class="settings-section">
-      <h2 class="settings-heading">Design</h2>
-      <p class="settings-label">Farbschema</p>
-      <div class="settings-pill-row" id="schemeRow">
-        ${colorSchemeOptionHTML('light', 'Hell', currentScheme)}
-        ${colorSchemeOptionHTML('dark', 'Dunkel', currentScheme)}
-        ${colorSchemeOptionHTML('system', 'System', currentScheme)}
+/** Eigene, per "+ Eigenes" beim Eintragen angelegte Symptome/Stimmungen
+    (State.customItems) umbenennen oder löschen — die feste Grundliste
+    (APP_DATA.SYMPTOM_CATEGORIES/MOOD_CATEGORIES) ist bewusst nicht
+    bearbeitbar. */
+function customPageHTML(){
+  const { symptoms, moods } = State.customItems;
+  if (!symptoms.length && !moods.length){
+    return `
+      <div class="settings-card">
+        <p class="settings-text">Du hast noch nichts Eigenes angelegt. Tippe beim Eintragen auf „+ Eigenes“, dann kannst du es hier umbenennen oder löschen.</p>
       </div>
-      <p class="settings-label">Farbthema</p>
+    `;
+  }
+  const listHTML = (title, field, items) => items.length ? `
+    <h2 class="settings-group-title">${title}</h2>
+    <div class="settings-card"><div class="custom-item-list">${items.map(i => customItemRowHTML(field, i)).join('')}</div></div>
+  ` : '';
+  return listHTML('Symptome', 'symptoms', symptoms) + listHTML('Stimmungen', 'moods', moods);
+}
+
+function colorPageHTML(){
+  const currentPreset = State.settings.themePreset || APP_DATA.DEFAULT_THEME_PRESET_ID;
+  return `
+    <div class="settings-card">
       <div class="theme-preset-list" id="themePresetList">
         ${APP_DATA.THEME_PRESETS.map(p => themePresetRowHTML(p, currentPreset)).join('')}
         ${customThemeRowHTML(currentPreset)}
       </div>
-    </section>
+    </div>
+  `;
+}
 
-    <section class="settings-section">
-      <h2 class="settings-heading">Schmerzen</h2>
-      <p class="settings-label">Detailgrad</p>
-      <div class="settings-pill-row" id="detailLevelRow">
-        ${detailLevelOptionHTML('quick', 'Schnell', currentDetailLevel)}
-        ${detailLevelOptionHTML('detailed', 'Detailliert', currentDetailLevel)}
+function schemePageHTML(){
+  return choiceListHTML(COLOR_SCHEMES, State.settings.colorScheme || 'system', 'data-scheme');
+}
+
+/** Karten der Auswertung ein- und ausblenden, gruppiert nach
+    APP_DATA.VISIBILITY_GROUPS. Der Zustand kommt aus isItemHidden() (02-state-
+    theme.js), derselben Quelle, die auch beim Rendern entscheidet. */
+function visibilityPageHTML(){
+  return `
+    <p class="settings-intro">Hier blendest du Karten ein und aus. In der Auswertung geht das Ausblenden auch mit langem Drücken auf eine Karte.</p>
+    ${APP_DATA.VISIBILITY_GROUPS.map(group => `
+      <h2 class="settings-group-title">${group.label}</h2>
+      <div class="settings-card settings-list">
+        ${group.items.map(i => switchRowHTML(i.label, '', 'data-vis-id', i.id, !isItemHidden(i.id))).join('')}
       </div>
-      <p class="settings-text">${currentDetailLevel === 'detailed'
-        ? 'Ein langer Druck auf einen Kalendertag öffnet ein Sheet für Schmerzen (Art, Intensität 1–10, Tageszeit — mehrere pro Tag möglich), Symptome (z.B. Licht-/Geruchsempfindlichkeit) und Stimmung (z.B. gereizt, gestresst) — inkl. eigener, ergänzbarer Einträge.'
-        : 'Ein langer Druck auf einen Kalendertag markiert ihn pauschal als Schmerztag. Im Detailliert-Modus lassen sich zusätzlich Schmerzart/-stärke/-zeitpunkt, Symptome und Stimmung erfassen.'}</p>
-    </section>
+    `).join('')}
+  `;
+}
 
-    <section class="settings-section">
-      <h2 class="settings-heading">Sichtbare Bereiche</h2>
-      <p class="settings-text">Per langem Drücken auf eine Karte in Stats oder Chart lässt sie sich ausblenden. Hier wieder einblendbar, nach Bereich sortiert.</p>
-      ${visibilityGroupsHTML()}
-    </section>
-
-    ${customCategoriesSectionHTML()}
-
-    <section class="settings-section">
-      <h2 class="settings-heading">Export &amp; Import</h2>
-      <p class="settings-text">Sichert alle Perioden-Einträge und Design-Einstellungen als Backup-Datei bzw. spielt eine zuvor exportierte Datei wieder ein.</p>
-      <button type="button" class="settings-action-btn" id="exportBtn">Daten exportieren</button>
-      <label class="settings-action-btn settings-action-btn--secondary">
-        Backup importieren
-        <input type="file" accept="application/json" id="importBackupInput" hidden>
+function restorePageHTML(){
+  return `
+    <div class="settings-card">
+      <h2 class="settings-heading">Aus Ciclo</h2>
+      <p class="settings-text">Wähle eine Sicherung, die du vorher gespeichert hast. Sie ersetzt alles, was jetzt in der App steht.</p>
+      <label class="settings-action-btn">
+        Sicherung auswählen
+        <input type="file" accept="application/json,.json" id="importBackupInput" class="visually-hidden-input">
       </label>
-      <p class="import-error" id="settingsError"></p>
+      <p class="import-error" id="settingsError" role="alert"></p>
+      <p class="settings-text" id="settingsStatus" role="status"></p>
+    </div>
+    <div class="settings-card">
+      <h2 class="settings-heading">Aus Drip</h2>
+      <p class="settings-text">Übernimmt deine Perioden aus einem Drip-Export. Deine Einträge in Ciclo bleiben erhalten.</p>
       <button type="button" class="settings-action-btn settings-action-btn--secondary" id="dripImportBtn">Aus Drip importieren</button>
-    </section>
+    </div>
+  `;
+}
 
-    <section class="settings-section">
-      <h2 class="settings-heading">Bericht</h2>
-      <p class="settings-text">Erstellt eine druckfertige Zusammenfassung mit Diagrammen und Kennzahlen für einen Zeitraum deiner Wahl — im Drucken-Dialog als PDF speicherbar.</p>
+function reportPageHTML(){
+  const { fromISO, toISO } = defaultReportRange();
+  return `
+    <div class="settings-card">
+      <p class="settings-text">Diagramme und Kennzahlen für einen Zeitraum deiner Wahl. Im Druckfenster kannst du den Bericht als PDF speichern.</p>
       <div class="settings-date-row">
         <label class="settings-date-field">
           <span class="settings-label">Von</span>
@@ -281,9 +257,66 @@ function settingsContentHTML(){
           <input type="date" id="reportToInput" value="${toISO}">
         </label>
       </div>
-      <button type="button" class="settings-action-btn" id="reportGenerateBtn">Als PDF erstellen</button>
-      <p class="import-error" id="reportError"></p>
-    </section>
+      <button type="button" class="settings-action-btn" id="reportGenerateBtn">Bericht erstellen</button>
+      <p class="import-error" id="reportError" role="alert"></p>
+    </div>
+  `;
+}
+
+const SETTINGS_PAGES = {
+  entry: { title: 'Was du eintragen möchtest', html: entryPageHTML },
+  custom: { title: 'Eigene Symptome und Stimmungen', html: customPageHTML },
+  color: { title: 'Farbe', html: colorPageHTML },
+  scheme: { title: 'Hell oder dunkel', html: schemePageHTML },
+  visibility: { title: 'Auswertung anpassen', html: visibilityPageHTML },
+  restore: { title: 'Sicherung einspielen', html: restorePageHTML },
+  report: { title: 'Bericht als PDF', html: reportPageHTML }
+};
+
+/* ---------- Übersicht ---------- */
+
+/** Zeile, die eine Unterseite öffnet, mit dem aktuellen Wert rechts. */
+function pageRowHTML(pageId, hint, value){
+  return `
+    <button type="button" class="settings-row" data-settings-page="${pageId}">
+      <span class="settings-row-text">${SETTINGS_PAGES[pageId].title}${hint ? `<small>${hint}</small>` : ''}</span>
+      ${value ? `<span class="settings-row-value">${value}</span>` : ''}
+      <span class="settings-row-chevron" aria-hidden="true">›</span>
+    </button>
+  `;
+}
+
+function groupHTML(title, rowsHTML){
+  return `
+    <h2 class="settings-group-title">${title}</h2>
+    <div class="settings-card settings-list">${rowsHTML}</div>
+  `;
+}
+
+function overviewHTML(){
+  const { settings } = State;
+  const detail = DETAIL_LEVELS.find(d => d.id === settings.detailLevel) || DETAIL_LEVELS[0];
+  const scheme = COLOR_SCHEMES.find(c => c.id === settings.colorScheme) || COLOR_SCHEMES[2];
+  const preset = APP_DATA.THEME_PRESETS.find(p => p.id === settings.themePreset);
+  // Nur Ansichten zeigen, die schon eingebaut sind (ready).
+  const newViews = APP_DATA.NEW_VIEWS.filter(v => v.ready);
+
+  return `
+    ${groupHTML('Erfassen',
+      pageRowHTML('entry', detail.short) +
+      pageRowHTML('custom'))}
+    ${groupHTML('Aussehen',
+      pageRowHTML('color', '', settings.themePreset === 'custom' ? 'Eigene' : (preset ? preset.name : '')) +
+      pageRowHTML('scheme', '', scheme.label) +
+      pageRowHTML('visibility', 'Karten ein- und ausblenden'))}
+    ${newViews.length ? groupHTML('Neue Ansichten',
+      newViews.map(v => switchRowHTML(v.label, v.hint, 'data-new-view', v.id, isNewViewOn(/** @type {'newHome'|'newEntry'|'newCalendar'} */ (v.id)))).join('')) : ''}
+    ${groupHTML('Deine Daten', `
+      <button type="button" class="settings-row" id="exportBtn">
+        <span class="settings-row-text">Sicherung speichern<small>Alle Einträge und Einstellungen als Datei</small></span>
+      </button>` +
+      pageRowHTML('restore', 'Auch aus Drip') +
+      pageRowHTML('report', 'Zum Beispiel für die Arztpraxis'))}
   `;
 }
 
@@ -325,12 +358,14 @@ function handleBackupFileSelected(event){
       saveSettings(State.settings);
       applyColorScheme(State.settings.colorScheme || 'system');
       renderSettingsView();
+      const statusEl = document.getElementById('settingsStatus');
+      if (statusEl) statusEl.textContent = `Sicherung eingespielt: ${State.periods.length} ${State.periods.length === 1 ? 'Periode' : 'Perioden'}.`;
     } catch (err){
-      if (errorEl) errorEl.textContent = err.message || 'Backup-Datei konnte nicht gelesen werden.';
+      if (errorEl) errorEl.textContent = err.message || 'Die Sicherung konnte nicht gelesen werden.';
     }
   };
   reader.onerror = () => {
-    if (errorEl) errorEl.textContent = 'Backup-Datei konnte nicht gelesen werden.';
+    if (errorEl) errorEl.textContent = 'Die Sicherung konnte nicht gelesen werden.';
   };
   reader.readAsText(file, 'UTF-8');
 }
@@ -508,15 +543,26 @@ function handleGenerateReport(){
   });
 }
 
+/** Verdrahtet die gerade gezeigte Seite. Jede Seite enthält nur einen Teil der
+    Elemente, deshalb läuft alles über querySelectorAll bzw. onClick(). */
 function wireSettingsView(){
-  document.querySelectorAll('#schemeRow .settings-pill').forEach(btn => {
+  const onClick = (id, handler) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = handler;
+  };
+  document.querySelectorAll('[data-settings-page]').forEach(btn => {
+    btn.onclick = () => openSettingsPage(btn.dataset.settingsPage);
+  });
+  document.querySelectorAll('.settings-row[data-scheme]').forEach(btn => {
     btn.onclick = () => handleSchemeSelect(btn.dataset.scheme);
+  });
+  document.querySelectorAll('.settings-row[data-detail-level]').forEach(btn => {
+    btn.onclick = () => handleDetailLevelSelect(btn.dataset.detailLevel);
   });
   document.querySelectorAll('#themePresetList .theme-preset-row[data-theme-preset]').forEach(btn => {
     btn.onclick = () => handleThemePresetSelect(btn.dataset.themePreset);
   });
-  const customThemeToggleBtn = document.getElementById('customThemeToggleBtn');
-  if (customThemeToggleBtn) customThemeToggleBtn.onclick = () => { showCustomPalette = !showCustomPalette; renderSettingsView(); };
+  onClick('customThemeToggleBtn', () => { showCustomPalette = !showCustomPalette; renderSettingsView(); });
   document.querySelectorAll('.custom-palette-swatch').forEach(btn => {
     btn.onclick = () => {
       State.settings.customThemeColor = btn.dataset.color;
@@ -524,21 +570,19 @@ function wireSettingsView(){
       handleThemePresetSelect('custom');
     };
   });
-  document.querySelectorAll('#detailLevelRow .settings-pill').forEach(btn => {
-    btn.onclick = () => handleDetailLevelSelect(btn.dataset.detailLevel);
-  });
   document.querySelectorAll('.switch-input[data-new-view]').forEach(input => {
     input.onchange = () => setNewView(input.dataset.newView, input.checked);
   });
-  document.getElementById('exportBtn').onclick = handleExportClick;
-  document.getElementById('importBackupInput').onchange = handleBackupFileSelected;
-  document.getElementById('dripImportBtn').onclick = () => goImport();
-  document.getElementById('reportGenerateBtn').onclick = handleGenerateReport;
-  document.querySelectorAll('.visibility-row-checkbox').forEach(cb => {
-    cb.onchange = () => {
-      if (cb.checked) showItem(cb.dataset.visId); else hideItem(cb.dataset.visId);
+  document.querySelectorAll('.switch-input[data-vis-id]').forEach(input => {
+    input.onchange = () => {
+      if (input.checked) showItem(input.dataset.visId); else hideItem(input.dataset.visId);
     };
   });
+  onClick('exportBtn', handleExportClick);
+  onClick('dripImportBtn', () => goImport());
+  onClick('reportGenerateBtn', handleGenerateReport);
+  const backupInput = document.getElementById('importBackupInput');
+  if (backupInput) backupInput.onchange = handleBackupFileSelected;
 
   // "Eigene Kategorien": Umbenennen öffnet die Inline-Bearbeitung (kein
   // Storage-Zugriff nötig, nur ein Re-Render mit editingCustomItem gesetzt),
@@ -551,8 +595,7 @@ function wireSettingsView(){
       renderSettingsView();
     };
   });
-  const cancelEditBtn = document.getElementById('customItemCancelBtn');
-  if (cancelEditBtn) cancelEditBtn.onclick = () => { editingCustomItem = null; renderSettingsView(); };
+  onClick('customItemCancelBtn', () => { editingCustomItem = null; renderSettingsView(); });
   document.querySelectorAll('.custom-item-save-btn').forEach(btn => {
     btn.onclick = () => {
       const input = document.getElementById('customItemEditInput');
@@ -578,20 +621,36 @@ function wireSettingsView(){
   });
 }
 
+/** Zeigt die Übersicht oder die Unterseite aus history.state.page. */
 export function renderSettingsView(){
   const app = document.getElementById('app');
+  const pageId = history.state && history.state.view === 'settings' ? history.state.page : undefined;
+  const page = SETTINGS_PAGES[pageId];
+  // Wird dieselbe Seite nach einer Auswahl neu gezeichnet, soll sie nicht nach
+  // oben springen.
+  const previous = app.querySelector('.settings-scroll');
+  const scrollTop = previous && previous.dataset.page === (pageId || '') ? previous.scrollTop : 0;
+
   app.innerHTML = `
     <header class="app-header back-header">
       <button type="button" class="back-btn" id="settingsBackBtn" aria-label="Zurück">←</button>
-      <span class="app-title">Einstellungen</span>
+      <span class="app-title">${page ? page.title : 'Einstellungen'}</span>
       <span class="header-spacer"></span>
     </header>
-    <div class="settings-scroll">
-      ${settingsContentHTML()}
+    <div class="settings-scroll" data-page="${pageId || ''}">
+      ${page ? page.html() : overviewHTML()}
     </div>
   `;
+  app.querySelector('.settings-scroll').scrollTop = scrollTop;
   document.getElementById('settingsBackBtn').onclick = () => history.back();
   wireSettingsView();
+}
+
+function openSettingsPage(pageId){
+  editingCustomItem = null;
+  showCustomPalette = false;
+  history.pushState({ view: 'settings', page: pageId }, '', '');
+  renderSettingsView();
 }
 
 export function goSettings(push){ if (push !== false) pushView('settings'); renderSettingsView(); }

@@ -135,6 +135,8 @@ describe('Ansichten', () => {
     expect(document.querySelectorAll('.pain-sheet-backdrop')).toHaveLength(1);
     expect(document.getElementById(id)).not.toBe(null);
     if (newCalendar) expect(State.calendar.selectedDay).toBe(D(20));
+    cell(D(20)).click(); // der click beim Loslassen wird geschluckt
+    expect(document.querySelectorAll('.pain-sheet-backdrop')).toHaveLength(1);
   });
 
   it('neuer Kalender mit "Schnell" und altem Eintragen schaltet nur den Schmerztag um', () => {
