@@ -935,6 +935,10 @@ export function renderCalendarView(){
   wireCalendarDayClicks();
   setupCalendarObservers();
   wireBottomNav();
-  if (isNew) renderDayPanel();
+  if (isNew){
+    // Die erwartete Periode soll auch am Jahresende gleich zu sehen sein.
+    loadNextMonths(2);
+    renderDayPanel();
+  }
   scrollToCurrentMonth();
 }

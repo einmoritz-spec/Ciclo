@@ -640,7 +640,7 @@ button{
 .entry-title{ margin: 0 0 14px; font-size: 23px; font-weight: 800; line-height: 1.2; color: var(--color-text-heading); }
 .entry-hint{ margin: 0; font-size: 14px; color: var(--color-text-day); }
 .entry-title + .entry-hint{ margin: -10px 0 14px; }
-.entry-card{ display: grid; gap: 12px; margin-bottom: 12px; padding: 16px; border-radius: 16px; background: var(--color-surface); }
+.entry-card{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; padding: 16px; border-radius: 16px; background: var(--color-surface); }
 .entry-card[hidden]{ display: none; }
 .entry-card h3{ margin: 0; font-size: 17px; font-weight: 800; color: var(--color-text-heading); }
 .entry-card h3 + .entry-hint{ margin-top: -10px; }
@@ -1719,6 +1719,7 @@ body:has(.entry-sheet) .visibility-toast{ top: calc(76px + env(safe-area-inset-t
    bleibt länger stehen und ist – anders als der reine Hinweis-Toast – tap-fähig,
    damit der Button tatsächlich gedrückt werden kann. */
 .visibility-toast.is-confirm{
+  width: max-content;
   padding-right: 8px;
   pointer-events: auto;
   animation: visibilityToastIn 0.2s ease forwards, visibilityToastOut 0.3s ease 4.4s forwards;

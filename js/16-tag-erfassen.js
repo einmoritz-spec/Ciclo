@@ -41,7 +41,7 @@ function periodCardHTML(iso){
   const period = periodOn(State.periods, iso);
   if (!period && !periodActionFor(State.periods, iso, today)) return '';
   const info = period
-    ? `<p class="entry-hint">Tag ${daysBetween(parseISODate(period.start), parseISODate(iso)) + 1} der Periode, eingetragen: ${periodRangeLabel(period)}</p>` : '';
+    ? `<p class="entry-hint">Tag ${daysBetween(parseISODate(period.start), parseISODate(iso)) + 1}, eingetragen: ${periodRangeLabel(period)}</p>` : '';
   return `<h3>Periode</h3>
     <div class="pick-row" style="--kind:var(--color-period-text)">${chip('period:no', 'Nein', !period)}${chip('period:yes', 'Ja, Blutung', !!period)}</div>${info}`;
 }
@@ -85,7 +85,7 @@ function painCardHTML(iso){
   // Pauschaler Schmerztag aus dem "Schnell"-Modus: hat keine Kategorie und
   // bekommt nur dann einen eigenen Chip, wenn es ihn an diesem Tag gibt.
   const generic = pain.some(p => !p.category) ? chip('pain:', 'Schmerztag', true) : '';
-  const chips = APP_DATA.PAIN_CATEGORIES.map(c => chip(`pain:${c.id}`, c.label.replace(/schmerzen$/, ''), pain.some(p => p.category === c.id))).join('');
+  const chips = APP_DATA.PAIN_CATEGORIES.map(c => chip(`pain:${c.id}`, c.label.replace(/schmerzen$/, '').replace(/^Muskel$/, 'Muskeln'), pain.some(p => p.category === c.id))).join('');
   return `<h3>Schmerzen</h3><div class="pick-row">${generic}${chips}</div>${pain.map(painDetailHTML).join('')}`;
 }
 
