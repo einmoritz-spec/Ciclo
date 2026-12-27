@@ -6,6 +6,7 @@ import { addDays, formatISODate } from '../js/03-utils.js';
 import { openDayEntry, renderCalendarView } from '../js/04-calendar.js';
 import { canMarkBleeding, extensionFor, markBleeding, periodRangeLabel, unmarkBleeding } from '../js/15-perioden.js';
 import { closeEntrySheet } from '../js/16-tag-erfassen.js';
+import { APP_DATA } from '../js/data/app-data.js';
 
 const P = (start, end, id = start) => ({ id, start, end });
 const span = list => list.map(p => [p.start, p.end]);
@@ -66,6 +67,7 @@ describe('Ansichten', () => {
   beforeEach(() => {
     closeEntrySheet();
     localStorage.clear();
+    State.customItems = { symptoms: [], moods: [] };
     document.body.innerHTML = '<div id="app"></div>';
     vi.stubGlobal('IntersectionObserver', class { observe(){} disconnect(){} });
     Element.prototype.scrollIntoView = () => {};
@@ -176,6 +178,7 @@ describe('Ansichten', () => {
   it('neues Eintragen: eigenes Symptom wird angelegt, ausgewählt und nicht doppelt', () => {
     setup({ newEntry: true });
     openDayEntry(D(20));
+    pick('more:symptom').click();
     const add = text => {
       pick('add:symptom').click();
       const form = document.querySelector('#entrySheet form');
@@ -187,5 +190,84 @@ describe('Ansichten', () => {
     expect(State.customItems.symptoms.map(s => s.label)).toEqual(['<b>Schwindel</b>']);
     expect(log(D(20)).symptoms).toHaveLength(2);
     expect(document.querySelector('#entrySheet .pick b')).toBe(null);
+  });
+
+  const keys = card => Array.from(document.querySelectorAll(`#entrySheet [data-card="${card}"] [data-key]`)).map(b => b.dataset.key.replace(/^(mood|pain|symptom):/, ''));
+  const visit = (iso, fn) => { openDayEntry(iso); fn(); closeEntrySheet(); };
+
+  it('neues Eintragen: ohne Einträge steht vorne eine feste Auswahl, der Rest unter "Mehr"', () => {
+    setup({ newEntry: true });
+    openDayEntry(D(20));
+    expect(keys('mood')).toEqual(['energie', 'traurig', 'reizbar', 'ausgeglichen', 'more:mood']);
+    expect(keys('pain')).toEqual(['unterleib', 'kopf', 'ruecken', 'more:pain']);
+    expect(keys('symptom')).toEqual(['muedigkeit', 'blaehungen', 'heisshunger', 'more:symptom']);
+  });
+
+  it('neues Eintragen: das Häufigste rückt nach vorne', () => {
+    [1, 2, 3].forEach(d => addSymptomOccurrence(D(d), 'licht'));
+    [1, 2].forEach(d => addPainEntry(D(d), { category: 'magen', intensity: null, timeOfDay: null }));
+    setup({ newEntry: true });
+    openDayEntry(D(20));
+    expect(keys('symptom')).toEqual(['licht', 'muedigkeit', 'blaehungen', 'more:symptom']);
+    expect(keys('pain')).toEqual(['magen', 'unterleib', 'kopf', 'more:pain']);
+  });
+
+  it('neues Eintragen: "Mehr" klappt alles samt "+ Eigenes" auf und wieder zu', () => {
+    setup({ newEntry: true });
+    openDayEntry(D(20));
+    pick('more:symptom').click();
+    expect(keys('symptom')).toHaveLength(APP_DATA.SYMPTOM_CATEGORIES.length + 2);
+    expect(pick('add:symptom')).toBeTruthy();
+    expect(pick('more:symptom').getAttribute('aria-expanded')).toBe('true');
+    expect(pick('more:symptom').textContent).toBe('Weniger');
+    expect(document.activeElement).toBe(pick('more:symptom'));
+    pick('add:symptom').click();
+    pick('more:symptom').click();
+    expect(keys('symptom')).toHaveLength(4);
+    expect(document.querySelector('#entrySheet form')).toBe(null);
+  });
+
+  it('neues Eintragen: Gewähltes aus "Mehr" bleibt sichtbar, auch beim nächsten Öffnen', () => {
+    setup({ newEntry: true });
+    [1, 2].forEach(d => visit(D(d), () => ['muedigkeit', 'blaehungen', 'heisshunger'].forEach(id => pick(`symptom:${id}`).click())));
+    openDayEntry(D(20));
+    pick('more:symptom').click();
+    pick('symptom:licht').click();
+    pick('more:symptom').click();
+    expect(keys('symptom')).toContain('licht');
+    closeEntrySheet();
+    openDayEntry(D(20));
+    expect(pick('symptom:licht').getAttribute('aria-pressed')).toBe('true');
+    // Abgewählt springt der Chip nicht weg, sonst ließe sich ein Fehltipp nicht zurücknehmen.
+    pick('symptom:licht').click();
+    expect(pick('symptom:licht').getAttribute('aria-pressed')).toBe('false');
+    closeEntrySheet();
+    openDayEntry(D(21));
+    expect(pick('symptom:licht')).toBe(undefined);
+  });
+
+  it('neues Eintragen: Notizfeld erst nach "Schreiben", mit Notiz sofort', () => {
+    setup({ newEntry: true });
+    openDayEntry(D(20));
+    const note = () => document.getElementById('entryNote');
+    expect(note().hidden).toBe(true);
+    pick('note').click();
+    expect(note().hidden).toBe(false);
+    expect(document.activeElement).toBe(note());
+    expect(pick('note').hidden).toBe(true);
+    note().value = 'Ibuprofen';
+    note().dispatchEvent(new Event('input'));
+    closeEntrySheet();
+    openDayEntry(D(20));
+    expect(note().hidden).toBe(false);
+    expect(note().value).toBe('Ibuprofen');
+  });
+
+  it('neues Eintragen: das Datum ist die Überschrift', () => {
+    setup({ newEntry: true });
+    openDayEntry(day(0));
+    expect(document.getElementById('entryTitle').textContent).toMatch(/^Heute, \d+\. \S+$/);
+    openDayEntry('2026-06-20');
+    expect(document.getElementById('entryTitle').textContent).toBe('Samstag, 20. Juni');
   });
 });

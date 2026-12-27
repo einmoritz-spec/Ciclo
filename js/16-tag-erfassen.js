@@ -1,6 +1,6 @@
 import { addCustomMood, addCustomSymptom, addMoodOccurrence, addPainEntry, addSymptomOccurrence, emptyDayEntry, removeMoodOccurrence, removePainEntry, removeSymptomOccurrence, restoreDayItems, setDayNote, updatePainEntry } from './01-storage.js';
 import { State, moodCatalog, showToast, symptomCatalog } from './02-state-theme.js';
-import { computeItemFrequency, daysBetween, escapeAttr, formatISODate, parseISODate } from './03-utils.js';
+import { daysBetween, escapeAttr, formatISODate, parseISODate } from './03-utils.js';
 import { canMarkBleeding, markBleedingAndSave, periodOn, periodRangeLabel, unmarkBleedingAndSave } from './15-perioden.js';
 import { APP_DATA } from './data/app-data.js';
 
@@ -11,12 +11,19 @@ import { APP_DATA } from './data/app-data.js';
    das je nach Schalter diese hier oder das bisherige Tages-Sheet zeigt. Beide
    schreiben in dieselben Tages-Logs.
 
-   Jede Karte wird nach einer Änderung einzeln neu aufgebaut, damit eine
+   Alles steht auf einem Bildschirm: vorne die häufigsten Einträge, der Rest
+   samt "+ Eigenes" hinter "Mehr". Was für den Tag gewählt ist, bleibt immer
+   sichtbar.
+
+   Jeder Abschnitt wird nach einer Änderung einzeln neu aufgebaut, damit eine
    angefangene Notiz und die Scroll-Position unberührt bleiben.
 --------------------------------------------------- */
 
-/** Offenes Sheet oder null.
-    @type {{iso: string, onClose: (() => void)|null, view: string|undefined, note: string, symptomOrder: string[], adding: 'symptom'|'mood'|null, returnFocus: HTMLElement|null}|null} */
+/** @typedef {'mood'|'pain'|'symptom'} Kind */
+
+/** Offenes Sheet oder null. "order" und "front" (ohne "Mehr" sichtbar) stehen
+    ab dem Öffnen fest, sonst springen die Chips beim Antippen.
+    @type {{iso: string, onClose: (() => void)|null, view: string|undefined, note: string, order: Record<Kind, string[]>, front: Record<Kind, Set<string>>, open: Set<Kind>, adding: 'symptom'|'mood'|null, returnFocus: HTMLElement|null}|null} */
 let sheet = null;
 
 const setLogs = logs => { State.dayLogs = new Map(logs.map(e => [e.date, e])); };
@@ -29,9 +36,40 @@ const stampFor = iso => iso === formatISODate(new Date()) ? new Date().toISOStri
 
 /** Zwei Arten mit gleichem Verhalten: Symptome und Stimmungen. */
 const TAGS = {
-  symptom: { field: 'symptoms', title: 'Symptome', hint: 'Deine häufigsten zuerst', placeholder: 'Eigenes Symptom', catalog: symptomCatalog, add: addSymptomOccurrence, remove: removeSymptomOccurrence, addCustom: addCustomSymptom },
-  mood: { field: 'moods', title: 'Stimmung', hint: '', placeholder: 'Eigene Stimmung', catalog: moodCatalog, add: addMoodOccurrence, remove: removeMoodOccurrence, addCustom: addCustomMood }
+  symptom: { field: 'symptoms', title: 'Symptome', placeholder: 'Eigenes Symptom', catalog: symptomCatalog, add: addSymptomOccurrence, remove: removeSymptomOccurrence, addCustom: addCustomSymptom },
+  mood: { field: 'moods', title: 'Stimmung', placeholder: 'Eigene Stimmung', catalog: moodCatalog, add: addMoodOccurrence, remove: removeMoodOccurrence, addCustom: addCustomMood }
 };
+
+/** Vorne stehen so viele Einträge, wie "first" nennt. "first" füllt auf,
+    solange noch wenig eingetragen ist. */
+const KINDS = {
+  mood: { field: 'moods', idOf: o => o.catalogId, ids: () => moodCatalog().map(c => c.id), first: ['energie', 'traurig', 'reizbar', 'ausgeglichen'] },
+  pain: { field: 'pain', idOf: o => o.category || '', ids: () => APP_DATA.PAIN_CATEGORIES.map(c => c.id), first: ['unterleib', 'kopf', 'ruecken'] },
+  symptom: { field: 'symptoms', idOf: o => o.catalogId, ids: () => symptomCatalog().map(c => c.id), first: ['muedigkeit', 'blaehungen', 'heisshunger'] }
+};
+
+/** Alle Einträge einer Art, häufigste zuerst (gezählt werden Tage).
+    @param {Kind} kind @returns {string[]} */
+function orderFor(kind){
+  const { field, idOf, ids, first } = KINDS[kind];
+  const days = {};
+  State.dayLogs.forEach(log => new Set(log[field].map(idOf)).forEach(id => { days[id] = (days[id] || 0) + 1; }));
+  return [...new Set([...first, ...ids()])].sort((a, b) => (days[b] || 0) - (days[a] || 0));
+}
+
+const selectedIds = (kind, iso) => entryOf(iso)[KINDS[kind].field].map(KINDS[kind].idOf);
+
+/** Sichtbare Einträge in fester Reihenfolge. @param {Kind} kind */
+function visibleIds(kind){
+  const shown = new Set([...sheet.front[kind], ...selectedIds(kind, sheet.iso)]);
+  return sheet.order[kind].filter(id => sheet.open.has(kind) || shown.has(id));
+}
+
+/** @param {Kind} kind @param {string} title */
+function moreHTML(kind, title){
+  const open = sheet.open.has(kind);
+  return `<button type="button" class="pick pick--add" data-key="more:${kind}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} ${title}">${open ? 'Weniger' : 'Mehr'}</button>`;
+}
 
 const chip = (key, label, on, extra = '') =>
   `<button type="button" class="pick" data-key="${escapeAttr(key)}" aria-pressed="${on}">${label}${extra}</button>`;
@@ -41,27 +79,24 @@ function periodCardHTML(iso){
   const period = periodOn(State.periods, iso);
   if (!canMarkBleeding(State.periods, iso, today)) return '';
   const info = period
-    ? `<p class="entry-hint">Tag ${daysBetween(parseISODate(period.start), parseISODate(iso)) + 1}, eingetragen: ${periodRangeLabel(period)}</p>` : '';
-  return `<h3>Periode</h3>
-    <div class="pick-row" style="--kind:var(--color-period-text)">${chip('period:no', 'Nein', !period)}${chip('period:yes', 'Ja, Blutung', !!period)}</div>${info}`;
+    ? `<p class="entry-hint">Tag ${daysBetween(parseISODate(period.start), parseISODate(iso)) + 1}, ${periodRangeLabel(period)}</p>` : '';
+  return `<div><h3>Periode</h3>${info}</div>
+    <div class="pick-row">${chip('period:no', 'Nein', !period)}${chip('period:yes', 'Ja', !!period)}</div>`;
 }
 
 function tagCardHTML(kind, iso){
   const t = TAGS[kind];
   const counts = {};
   entryOf(iso)[t.field].forEach(o => { counts[o.catalogId] = (counts[o.catalogId] || 0) + 1; });
-  let items = t.catalog();
-  if (kind === 'symptom'){
-    const rank = id => { const i = sheet.symptomOrder.indexOf(id); return i === -1 ? Infinity : i; };
-    items = [...items].sort((a, b) => (rank(a.id) === rank(b.id) ? 0 : rank(a.id) - rank(b.id)));
-  }
-  const chips = items.map(i => chip(`${kind}:${i.id}`, escapeAttr(i.label), !!counts[i.id],
-    counts[i.id] > 1 ? `<span class="pick-count">${counts[i.id]}×</span>` : '')).join('');
+  const catalog = t.catalog();
+  const chips = visibleIds(kind).map(id => chip(`${kind}:${id}`, escapeAttr((catalog.find(c => c.id === id) || { label: id }).label), !!counts[id],
+    counts[id] > 1 ? `<span class="pick-count">${counts[id]}×</span>` : '')).join('');
+  const own = sheet.open.has(kind)
+    ? `<button type="button" class="pick pick--add" data-key="add:${kind}" aria-expanded="${sheet.adding === kind}">+ Eigenes</button>` : '';
   const add = sheet.adding === kind
     ? `<form class="chip-add-row" data-add="${kind}"><input type="text" class="chip-add-input" maxlength="40" aria-label="${t.placeholder}" placeholder="${t.placeholder} …"><button type="submit" class="entry-add-btn">Hinzufügen</button></form>`
     : '';
-  return `<h3>${t.title}</h3>${t.hint ? `<p class="entry-hint">${t.hint}</p>` : ''}
-    <div class="pick-row">${chips}<button type="button" class="pick pick--add" data-key="add:${kind}" aria-expanded="${sheet.adding === kind}">+ Eigenes</button></div>${add}`;
+  return `<h3>${t.title}</h3><div class="pick-row">${chips}${own}${moreHTML(kind, t.title)}</div>${add}`;
 }
 
 const painLabel = category => (APP_DATA.PAIN_CATEGORIES.find(c => c.id === category) || { label: 'Schmerzen' }).label;
@@ -85,8 +120,8 @@ function painCardHTML(iso){
   // Pauschaler Schmerztag aus dem "Schnell"-Modus: hat keine Kategorie und
   // bekommt nur dann einen eigenen Chip, wenn es ihn an diesem Tag gibt.
   const generic = pain.some(p => !p.category) ? chip('pain:', 'Schmerztag', true) : '';
-  const chips = APP_DATA.PAIN_CATEGORIES.map(c => chip(`pain:${c.id}`, c.label.replace(/schmerzen$/, '').replace(/^Muskel$/, 'Muskeln'), pain.some(p => p.category === c.id))).join('');
-  return `<h3>Schmerzen</h3><div class="pick-row">${generic}${chips}</div>${pain.map(painDetailHTML).join('')}`;
+  const chips = visibleIds('pain').map(id => chip(`pain:${id}`, painLabel(id).replace(/schmerzen$/, '').replace(/^Muskel$/, 'Muskeln'), pain.some(p => p.category === id))).join('');
+  return `<h3>Schmerzen</h3><div class="pick-row">${generic}${chips}${moreHTML('pain', 'Schmerzen')}</div>${pain.map(painDetailHTML).join('')}`;
 }
 
 const CARDS = {
@@ -154,6 +189,20 @@ function handlePick(key){
     if (a === 'no' && active) unmarkBleedingAndSave(iso, refresher());
     return renderCard('period', key);
   }
+  if (kind === 'note'){
+    showNote();
+    document.getElementById('entryNote').focus({ preventScroll: true });
+    // Die Notiz steht ganz unten, sonst bliebe das Feld halb verdeckt.
+    const body = document.querySelector('#entrySheet .entry-sheet-body');
+    body.scrollTop = body.scrollHeight;
+    return;
+  }
+  if (kind === 'more'){
+    const k = /** @type {Kind} */ (a);
+    if (!sheet.open.delete(k)) sheet.open.add(k);
+    else if (sheet.adding === k) sheet.adding = null;
+    return renderCard(k, key);
+  }
   if (kind === 'add'){
     sheet.adding = sheet.adding === a ? null : /** @type {'symptom'|'mood'} */ (a);
     renderCard('mood');
@@ -163,6 +212,8 @@ function handlePick(key){
     if (input) input.focus();
     return;
   }
+  // Einmal angetippt bleibt der Chip stehen, auch wenn er wieder abgewählt ist.
+  if (kind === 'symptom' || kind === 'mood' || kind === 'pain') sheet.front[kind].add(a);
   if (kind === 'symptom' || kind === 'mood') toggleTag(kind, a);
   else if (kind === 'pain') togglePain(a);
   else if (kind === 'str'){
@@ -186,10 +237,17 @@ function addOwn(kind, input){
     const { customItems, item } = t.addCustom(label);
     State.customItems = customItems;
     id = item.id;
+    sheet.order[kind].push(id);
   }
+  sheet.front[kind].add(id);
   if (!entryOf(sheet.iso)[t.field].some(o => o.catalogId === id)) toggleTag(kind, id);
   sheet.adding = null;
   renderCard(kind, `${kind}:${id}`);
+}
+
+function showNote(){
+  document.getElementById('entryNote').hidden = false;
+  document.getElementById('entryNoteBtn').hidden = true;
 }
 
 const onKey = e => { if (e.key === 'Escape') closeEntrySheet(); };
@@ -214,36 +272,41 @@ export function closeEntrySheet(){
 /** @param {string} iso @param {() => void} [onClose] */
 export function openEntrySheet(iso, onClose){
   closeEntrySheet();
-  const counts = computeItemFrequency(Array.from(State.dayLogs.values()), 'symptoms');
+  const order = { mood: orderFor('mood'), pain: orderFor('pain'), symptom: orderFor('symptom') };
+  const front = kind => new Set([...order[kind].slice(0, KINDS[kind].first.length), ...selectedIds(kind, iso)]);
   sheet = {
     iso, onClose: onClose || null, view: currentView(),
     note: entryOf(iso).note || '',
-    // Einmal beim Öffnen festlegen, sonst springen die Chips beim Antippen.
-    symptomOrder: Object.keys(counts).sort((a, b) => counts[b] - counts[a]),
+    order,
+    front: { mood: front('mood'), pain: front('pain'), symptom: front('symptom') },
+    open: new Set(),
     adding: null,
     returnFocus: /** @type {HTMLElement|null} */ (document.activeElement)
   };
-  const dateText = parseISODate(iso).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-  const isToday = iso === formatISODate(new Date());
+  const date = parseISODate(iso);
+  const dayName = iso === formatISODate(new Date()) ? 'Heute' : date.toLocaleDateString('de-DE', { weekday: 'long' });
   const backdrop = document.createElement('div');
   backdrop.className = 'pain-sheet-backdrop';
   backdrop.id = 'entrySheetBackdrop';
   backdrop.innerHTML = `
     <div class="pain-sheet entry-sheet" id="entrySheet" role="dialog" aria-modal="true" aria-labelledby="entryTitle" tabindex="-1">
       <div class="entry-sheet-body">
-        <p class="entry-hint">${isToday ? 'Heute, ' : ''}${dateText}</p>
-        <h2 class="entry-title" id="entryTitle">Wie war dein Tag?</h2>
-        <section class="entry-card" data-card="period"></section>
-        <section class="entry-card" data-card="mood" style="--kind:var(--color-mood, var(--color-text-heading))"></section>
-        <section class="entry-card" data-card="pain" style="--kind:var(--color-pain)"></section>
-        <section class="entry-card" data-card="symptom" style="--kind:var(--color-symptom)"></section>
-        <section class="entry-card"><h3><label for="entryNote">Notiz</label></h3>
-          <textarea class="day-note-textarea" id="entryNote" placeholder="Optional, zum Beispiel Medikamente oder Anlass">${escapeAttr(sheet.note)}</textarea></section>
+        <h2 class="entry-title" id="entryTitle">${dayName}, ${date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</h2>
+        <div class="entry-card">
+          <section class="entry-section entry-section--row" data-card="period" style="--kind:var(--color-period-text)"></section>
+          <section class="entry-section" data-card="mood" style="--kind:var(--color-mood, var(--color-text-heading))"></section>
+          <section class="entry-section" data-card="pain" style="--kind:var(--color-pain)"></section>
+          <section class="entry-section" data-card="symptom" style="--kind:var(--color-symptom)"></section>
+          <section class="entry-section entry-section--row"><h3><label for="entryNote">Notiz</label></h3>
+            <button type="button" class="pick pick--add" id="entryNoteBtn" data-key="note">+ Schreiben</button>
+            <textarea class="day-note-textarea" id="entryNote" placeholder="Zum Beispiel Medikamente oder Anlass" hidden>${escapeAttr(sheet.note)}</textarea></section>
+        </div>
       </div>
-      <div class="entry-footer"><span class="entry-hint">Wird automatisch gespeichert</span><button type="button" class="entry-btn" id="entryDoneBtn">Fertig</button></div>
+      <div class="entry-footer"><button type="button" class="entry-btn" id="entryDoneBtn">Fertig</button></div>
     </div>`;
   document.body.appendChild(backdrop);
   Object.keys(CARDS).forEach(name => renderCard(name));
+  if (sheet.note) showNote();
 
   backdrop.addEventListener('click', e => {
     if (e.target === backdrop) return closeEntrySheet();

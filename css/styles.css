@@ -555,22 +555,27 @@ button{
   display: flex;
   flex-direction: column;
   max-width: 600px;
-  max-height: 90vh;
-  max-height: 90dvh;
+  max-height: 95vh;
+  max-height: 95dvh;
   margin: 0 auto;
   padding: 0;
+  overflow: hidden;
   background: var(--color-bg);
   outline: none;
 }
-.entry-sheet-body{ flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 16px 16px; }
-.entry-title{ margin: 0 0 14px; font-size: 23px; font-weight: 800; line-height: 1.2; color: var(--color-text-heading); }
+.entry-sheet-body{ flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 16px 16px; }
+.entry-title{ margin: 0 0 12px; font-size: 23px; font-weight: 800; line-height: 1.2; color: var(--color-text-heading); }
 .entry-hint{ margin: 0; font-size: 14px; color: var(--color-text-day); }
-.entry-title + .entry-hint{ margin: -10px 0 14px; }
-.entry-card{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; padding: 16px; border-radius: 16px; background: var(--color-surface); }
-.entry-card[hidden]{ display: none; }
+.entry-card{ padding: 2px 14px; border-radius: 16px; background: var(--color-surface); }
 .entry-card h3{ margin: 0; font-size: 17px; font-weight: 800; color: var(--color-text-heading); }
-.entry-card h3 + .entry-hint{ margin-top: -10px; }
-.pick-row{ display: flex; flex-wrap: wrap; gap: 8px; }
+.entry-section{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 11px 0; }
+.entry-section[hidden]{ display: none; }
+.entry-section:not([hidden]) ~ .entry-section{ border-top: 1px solid color-mix(in srgb, var(--color-text-heading) 10%, transparent); }
+/* Überschrift und Knöpfe in einer Zeile, das Notizfeld klappt darunter auf */
+.entry-section--row{ grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.entry-section--row .day-note-textarea{ grid-column: 1 / -1; }
+.entry-section [hidden]{ display: none; }
+.pick-row{ display: flex; flex-wrap: wrap; gap: 7px; }
 .pick-row--even{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .pick-row--even .pick{ justify-content: center; padding: 0 2px; font-size: 13px; }
 .pick{
@@ -578,7 +583,7 @@ button{
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 15px;
+  padding: 0 13px;
   border-radius: 999px;
   background: var(--color-bg);
   color: var(--color-text-heading);
@@ -620,8 +625,7 @@ button{
   line-height: 1.2;
   text-align: center;
 }
-.entry-footer .entry-btn{ flex: 0 0 auto; min-width: 120px; }
-.entry-footer .entry-btn:only-child{ flex: 1 1 auto; }
+.entry-footer .entry-btn{ flex: 1 1 auto; }
 .pick:focus-visible, .strength:focus-visible, .entry-btn:focus-visible,
 .entry-add-btn:focus-visible{ outline: 3px solid var(--color-accent); outline-offset: 2px; }
 /* Hinweis mit "Rückgängig" oben, damit er die Knöpfe unten nicht verdeckt */
