@@ -5,7 +5,6 @@ import { appLogoButtonHTML, bottomNavHTML, goCalendarHome, headerActionsHTML, wi
 import { fmtDateReadable } from './08-stats-progress.js';
 import { periodRangeLabel } from './15-perioden.js';
 import { openEntrySheet } from './16-tag-erfassen.js';
-import { calendarLegendHTML, longPressDay, newDayCell, newDayCellHTML, renderDayPanel, selectDay, updateExpectedDays } from './17-kalender-neu.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -34,9 +33,6 @@ import { APP_DATA } from './data/app-data.js';
       Mitte) -> fragt nach und löscht erst nach Bestätigung den gesamten Eintrag
    7. Klick auf eine eintägige Periode -> löscht sie direkt (nur dieser eine Tag,
       ein weiterer Klick trägt ihn wieder ein)
-
-   Diese Logik gilt für den bisherigen Kalender. Ist der Schalter "newCalendar"
-   an, zeichnet 17-kalender-neu.js die Tage und ein Klick zeigt nur den Tag.
 
    Langer Druck (Pointer-Events, siehe wireCalendarDayClicks()) auf eine Tages-
    zelle öffnet unabhängig davon die Tages-Erfassung (Schmerz/Symptome/
@@ -145,7 +141,7 @@ function dayMarkersHTML(iso){
   if (hasPain){
     markerClass = 'day-marker--pain';
     baseStyle = painMarkerStyle(entry);
-    secondaryVar = hasSymptom ? '--color-accent' : (hasMood ? '--color-text-heading' : null);
+    secondaryVar = hasSymptom ? '--color-symptom' : (hasMood ? '--color-text-heading' : null);
   } else if (hasSymptom){
     markerClass = 'day-marker--symptom';
     secondaryVar = hasMood ? '--color-text-heading' : null;
@@ -159,7 +155,6 @@ function dayMarkersHTML(iso){
 }
 
 function dayCellHTML(iso, date, day){
-  if (isNewViewOn('newCalendar')) return newDayCellHTML(iso, date);
   const meta = dayCellMeta(iso, date);
   return `<button type="button" class="${meta.className}" data-date="${iso}">${predictedRingHTML(iso, meta.hasPeriod)}<span class="day-num">${day}</span>${dayMarkersHTML(iso)}</button>`;
 }
@@ -190,18 +185,9 @@ function monthBlockHTML(year, month0){
     bestehenden Tageszellen, ohne die Monate komplett neu aufzubauen — günstig
     genug, um nach jeder Änderung über ALLE geladenen Monate zu laufen. */
 export function refreshDayCells(){
-  const isNew = isNewViewOn('newCalendar');
   document.querySelectorAll('#calendarMonths .day-cell[data-date]').forEach(btn => {
     const iso = btn.dataset.date;
     const date = parseISODate(iso);
-    if (isNew){
-      const cell = newDayCell(iso, date);
-      btn.className = cell.className;
-      btn.innerHTML = cell.inner;
-      btn.setAttribute('aria-pressed', String(cell.pressed));
-      btn.setAttribute('aria-label', cell.label);
-      return;
-    }
     const meta = dayCellMeta(iso, date);
     btn.className = meta.className;
     btn.innerHTML = `${predictedRingHTML(iso, meta.hasPeriod)}<span class="day-num">${date.getDate()}</span>${dayMarkersHTML(iso)}`;
@@ -768,8 +754,7 @@ function wireCalendarDayClicks(){
       longPressTriggered = false;
       return;
     }
-    if (isNewViewOn('newCalendar')) selectDay(btn.dataset.date);
-    else handleDayClick(btn.dataset.date);
+    handleDayClick(btn.dataset.date);
   };
 
   container.onpointerdown = (e) => {
@@ -783,8 +768,7 @@ function wireCalendarDayClicks(){
     clearLongPressTimer();
     longPressTimer = setTimeout(() => {
       longPressTriggered = true;
-      if (isNewViewOn('newCalendar')) longPressDay(btn.dataset.date);
-      else handleDayLongPress(btn.dataset.date);
+      handleDayLongPress(btn.dataset.date);
     }, LONG_PRESS_MS);
   };
 
@@ -888,19 +872,16 @@ export function scrollToCurrentMonth(){
 
 export function renderCalendarView(){
   const app = document.getElementById('app');
-  const isNew = isNewViewOn('newCalendar');
   app.innerHTML = `
     <header class="app-header app-header-row">
       ${appLogoButtonHTML('appTitleBtn')}
       ${headerActionsHTML('')}
     </header>
-    ${isNew ? calendarLegendHTML() : ''}
-    <div class="calendar-scroll${isNew ? ' is-new' : ''}" id="calendarScroll">
+    <div class="calendar-scroll" id="calendarScroll">
       <div class="calendar-sentinel-top" id="calendarSentinelTop"></div>
       <div class="calendar-months" id="calendarMonths"></div>
       <div class="calendar-sentinel-bottom" id="calendarSentinelBottom"></div>
     </div>
-    ${isNew ? '<section class="day-panel" id="dayPanel" aria-label="Ausgewählter Tag"></section>' : ''}
     ${bottomNavHTML('calendar')}
   `;
   document.getElementById('appTitleBtn').onclick = () => goCalendarHome();
@@ -918,9 +899,6 @@ export function renderCalendarView(){
   // synchron beim Aufbau der Tageszellen.
   predictedDaysMap = computePredictedDaysMap();
 
-  State.calendar.selectedDay = isNew ? formatISODate(State.today) : null;
-  if (isNew) updateExpectedDays();
-
   // Initial: das GESAMTE laufende Kalenderjahr, damit von Anfang an in beide
   // Richtungen flüssig gescrollt werden kann, ohne sofort nachladen zu müssen.
   const year = State.today.getFullYear();
@@ -935,10 +913,5 @@ export function renderCalendarView(){
   wireCalendarDayClicks();
   setupCalendarObservers();
   wireBottomNav();
-  if (isNew){
-    // Die erwartete Periode soll auch am Jahresende gleich zu sehen sein.
-    loadNextMonths(2);
-    renderDayPanel();
-  }
   scrollToCurrentMonth();
 }

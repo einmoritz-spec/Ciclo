@@ -1,7 +1,7 @@
 import { addCustomMood, addCustomSymptom, addMoodOccurrence, addPainEntry, addSymptomOccurrence, emptyDayEntry, removeMoodOccurrence, removePainEntry, removeSymptomOccurrence, restoreDayItems, setDayNote, updatePainEntry } from './01-storage.js';
 import { State, moodCatalog, showToast, symptomCatalog } from './02-state-theme.js';
 import { computeItemFrequency, daysBetween, escapeAttr, formatISODate, parseISODate } from './03-utils.js';
-import { markBleedingAndSave, periodActionFor, periodOn, periodRangeLabel, unmarkBleedingAndSave } from './15-perioden.js';
+import { canMarkBleeding, markBleedingAndSave, periodOn, periodRangeLabel, unmarkBleedingAndSave } from './15-perioden.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -39,7 +39,7 @@ const chip = (key, label, on, extra = '') =>
 function periodCardHTML(iso){
   const today = formatISODate(new Date());
   const period = periodOn(State.periods, iso);
-  if (!period && !periodActionFor(State.periods, iso, today)) return '';
+  if (!canMarkBleeding(State.periods, iso, today)) return '';
   const info = period
     ? `<p class="entry-hint">Tag ${daysBetween(parseISODate(period.start), parseISODate(iso)) + 1}, eingetragen: ${periodRangeLabel(period)}</p>` : '';
   return `<h3>Periode</h3>
@@ -236,7 +236,7 @@ export function openEntrySheet(iso, onClose){
         <section class="entry-card" data-card="period"></section>
         <section class="entry-card" data-card="mood" style="--kind:var(--color-mood, var(--color-text-heading))"></section>
         <section class="entry-card" data-card="pain" style="--kind:var(--color-pain)"></section>
-        <section class="entry-card" data-card="symptom" style="--kind:var(--color-accent)"></section>
+        <section class="entry-card" data-card="symptom" style="--kind:var(--color-symptom)"></section>
         <section class="entry-card"><h3><label for="entryNote">Notiz</label></h3>
           <textarea class="day-note-textarea" id="entryNote" placeholder="Optional, zum Beispiel Medikamente oder Anlass">${escapeAttr(sheet.note)}</textarea></section>
       </div>

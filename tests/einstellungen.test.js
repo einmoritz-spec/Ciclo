@@ -21,12 +21,12 @@ describe('Einstellungen', () => {
   it('zeigt auf der Übersicht alle Bereiche als Zeilen', () => {
     expect(title()).toBe('Einstellungen');
     expect([...document.querySelectorAll('[data-settings-page]')].map(b => b.dataset.settingsPage))
-      .toEqual(['entry', 'custom', 'color', 'scheme', 'visibility', 'restore', 'report']);
+      .toEqual(['entry', 'custom', 'style', 'color', 'scheme', 'visibility', 'restore', 'report']);
     expect($('#exportBtn')).not.toBeNull();
   });
 
   it('öffnet jede Unterseite und merkt sie sich für Neuladen und Zurück', () => {
-    ['entry', 'custom', 'color', 'scheme', 'visibility', 'restore', 'report'].forEach(page => {
+    ['entry', 'custom', 'style', 'color', 'scheme', 'visibility', 'restore', 'report'].forEach(page => {
       goSettings();
       $(`[data-settings-page="${page}"]`).click();
       expect(history.state).toEqual({ view: 'settings', page });

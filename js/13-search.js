@@ -39,7 +39,7 @@ const search = { query: '', kind: 'all', key: null, range: 'all', limit: PAGE_DA
 
 function kindColor(kind){
   if (kind === 'pain') return 'var(--color-pain)';
-  if (kind === 'symptom') return 'var(--color-accent)';
+  if (kind === 'symptom') return 'var(--color-symptom)';
   if (kind === 'mood') return 'var(--color-text-heading)';
   return 'var(--color-text-muted)';
 }

@@ -6,7 +6,7 @@
    Zum Testen von Änderungen daher immer ein Inkognito-/privates Fenster
    verwenden, um die Cache-Falle beim normalen Neuladen zu umgehen.
 --------------------------------------------------- */
-const CACHE_NAME = 'ciclo-cache-v32';
+const CACHE_NAME = 'ciclo-cache-v33';
 
 // Relative Pfade (kein führendes "/"), damit es auch unter einem
 // GitHub-Pages-Projektpfad (z.B. /reponame/) funktioniert. index.html lädt
@@ -19,6 +19,8 @@ const APP_SHELL = [
   './index.html',
   './manifest.json',
   './css/styles.css',
+  './css/weich.css',
+  './fonts/inter.woff2',
   './js/data/app-data.js',
   './js/types.js',
   './js/01-storage.js',
@@ -37,7 +39,8 @@ const APP_SHELL = [
   './js/14-today.js',
   './js/15-perioden.js',
   './js/16-tag-erfassen.js',
-  './js/17-kalender-neu.js',
+  './js/18-weiche-farben.js',
+  './js/19-farbwaehler.js',
   './icons/icon192.png',
   './icons/icon512.png',
   './icons/appletouchicon.png',

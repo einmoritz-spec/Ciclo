@@ -4,7 +4,7 @@ import { State, isNewViewOn, setNewView } from '../js/02-state-theme.js';
 import { renderSettingsView } from '../js/09-settings.js';
 import { APP_DATA } from '../js/data/app-data.js';
 
-const IDS = ['newHome', 'newEntry', 'newCalendar'];
+const IDS = ['newHome', 'newEntry'];
 
 describe('Schalter für die neuen Ansichten', () => {
   beforeEach(() => {
@@ -14,7 +14,7 @@ describe('Schalter für die neuen Ansichten', () => {
     document.body.innerHTML = '<div id="app"></div>';
   });
 
-  it('sind drei und alle standardmäßig aus', () => {
+  it('sind zwei und alle standardmäßig aus', () => {
     expect(APP_DATA.NEW_VIEWS.map(v => v.id)).toEqual(IDS);
     IDS.forEach(id => expect(isNewViewOn(id)).toBe(false));
   });
@@ -26,7 +26,7 @@ describe('Schalter für die neuen Ansichten', () => {
 
   it('schalten einzeln und werden gespeichert', () => {
     setNewView('newEntry', true);
-    expect(IDS.map(isNewViewOn)).toEqual([false, true, false]);
+    expect(IDS.map(isNewViewOn)).toEqual([false, true]);
     expect(loadSettings().newEntry).toBe(true);
     setNewView('newEntry', false);
     expect(loadSettings().newEntry).toBe(false);
@@ -34,11 +34,11 @@ describe('Schalter für die neuen Ansichten', () => {
 
   it('lassen sich in den Einstellungen umlegen', () => {
     renderSettingsView();
-    const input = document.querySelector('[data-new-view="newCalendar"]');
+    const input = document.querySelector('[data-new-view="newEntry"]');
     expect(input.checked).toBe(false);
     input.click();
-    expect(isNewViewOn('newCalendar')).toBe(true);
-    expect(loadSettings().newCalendar).toBe(true);
+    expect(isNewViewOn('newEntry')).toBe(true);
+    expect(loadSettings().newEntry).toBe(true);
   });
 
   it('erscheinen erst, wenn die Ansicht eingebaut ist', () => {

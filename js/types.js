@@ -121,7 +121,9 @@
  * @property {'quick'|'detailed'} detailLevel
  * @property {boolean} [newHome] - neue Startseite „Heute“ (APP_DATA.NEW_VIEWS), fehlt = aus
  * @property {boolean} [newEntry] - neues Eintragen, fehlt = aus
- * @property {boolean} [newCalendar] - neue Kalenderansicht, fehlt = aus
+ * @property {'classic'|'soft'} [uiStyle] - 'soft' = weiches Design (css/weich.css), fehlt = klassisch
+ * @property {string} [softAccent] - Akzentfarbe (hex) des weichen Designs
+ * @property {string[]} [favoriteColors] - im Farbwähler gemerkte Farben (hex)
  * @property {string[]} hiddenItems - IDs aus APP_DATA.VISIBILITY_GROUPS[].items, die ausgeblendet sind
  */
 

@@ -60,7 +60,8 @@ const JS_MODULE_FILES = [
   './js/14-today.js',
   './js/15-perioden.js',
   './js/16-tag-erfassen.js',
-  './js/17-kalender-neu.js'
+  './js/18-weiche-farben.js',
+  './js/19-farbwaehler.js'
 ];
 
 /** Liste aller App-Shell-URLs, die beim Hard-Update am HTTP-Cache vorbei neu

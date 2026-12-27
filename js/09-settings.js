@@ -1,10 +1,12 @@
 import { deleteCustomItem, exportAllData, importAllData, loadCustomItems, loadDayLogs, loadPeriods, loadSettings, renameCustomItem, saveSettings } from './01-storage.js';
-import { State, applyColorScheme, applyThemePreset, hideItem, isItemHidden, isNewViewOn, moodCatalog, setNewView, showItem, symptomCatalog } from './02-state-theme.js';
+import { State, applyColorScheme, applyThemePreset, attachLongPress, favoriteColors, hideItem, isItemHidden, isNewViewOn, isSoftStyle, moodCatalog, previewSoftAccent, resolvedColorScheme, setNewView, setSoftAccent, setUiStyle, showItem, showToast, softAccent, symptomCatalog, toggleFavoriteColor } from './02-state-theme.js';
 import { addDays, average, computeChartData, computeItemFrequency, computePainStats, computePhaseOccurrenceStats, computeTimeOfDayMatrix, daysBetween, escapeAttr, formatISODate, generateEarthyTheme, parseISODate, topItemsFromCounts } from './03-utils.js';
 import { pushView } from './05-navigation.js';
 import { goImport } from './06-import.js';
 import { barChartSVG, categoryBarChartSVG, fmtDateShort, fmtDaysAvg, fmtHour, hourlyAreaSVG, timeOfDayHeatmapSVG } from './07-chart.js';
 import { fmtDateReadable } from './08-stats-progress.js';
+import { SOFT_ACCENTS, SOFT_ACCENT_DEFAULT, sameColor, softDisplayColor } from './18-weiche-farben.js';
+import { openColorPicker } from './19-farbwaehler.js';
 import { APP_DATA } from './data/app-data.js';
 
 /* ---------------------------------------------------
@@ -34,6 +36,11 @@ const COLOR_SCHEMES = [
   { id: 'light', label: 'Hell' },
   { id: 'dark', label: 'Dunkel' },
   { id: 'system', label: 'System', hint: 'Richtet sich nach deinem Gerät' }
+];
+
+const UI_STYLES = [
+  { id: 'classic', label: 'Klassisch', hint: 'Flächig, mit dunkler Kopfzeile' },
+  { id: 'soft', label: 'Weich', hint: 'Plastische Tasten und Karten, Akzentfarbe frei wählbar' }
 ];
 
 const DETAIL_LEVELS = [
@@ -191,7 +198,68 @@ function customPageHTML(){
   return listHTML('Symptome', 'symptoms', symptoms) + listHTML('Stimmungen', 'moods', moods);
 }
 
+function stylePageHTML(){
+  return choiceListHTML(UI_STYLES, isSoftStyle() ? 'soft' : 'classic', 'data-ui-style');
+}
+
+/** Name der Akzentfarbe im weichen Design, für die Übersicht. */
+function softAccentName(){
+  const known = SOFT_ACCENTS.find(c => sameColor(c.hex, softAccent()));
+  return known ? known.name.replace(' (Standard)', '') : 'Eigene';
+}
+
+/** Farbwahl im weichen Design: Palette, Favoriten und freier Farbwähler. */
+function softColorPageHTML(){
+  const current = softAccent();
+  const favorites = favoriteColors();
+  const known = [...SOFT_ACCENTS.map(c => c.hex), ...favorites];
+  // Eine eigene Farbe ohne Stern bekommt ebenfalls ein Feld, sonst wäre keins markiert.
+  const own = known.some(hex => sameColor(hex, current)) ? [] : [{ name: `Eigene Farbe ${current.toUpperCase()}`, hex: current }];
+  const swatch = (c, isFavorite) => {
+    const on = sameColor(c.hex, current);
+    return `<button type="button" class="accent-swatch" role="radio" aria-checked="${on}" aria-label="${c.name}" data-accent="${c.hex}"${isFavorite ? ' data-favorite' : ''}
+      style="background:${softDisplayColor(c.hex, resolvedColorScheme())}">${on ? APP_DATA.ICONS.CHECK : ''}</button>`;
+  };
+  return `
+    <div class="settings-card">
+      <div class="accent-grid" role="radiogroup" aria-label="Akzentfarbe">
+        ${SOFT_ACCENTS.map(c => swatch(c, false)).join('')}
+        ${favorites.map(hex => swatch({ name: `Favorit ${hex.toUpperCase()}`, hex }, true)).join('')}
+        ${own.map(c => swatch(c, false)).join('')}
+      </div>
+      <button type="button" class="settings-action-btn settings-action-btn--secondary" id="accentCustomBtn"><i class="color-wheel" aria-hidden="true"></i>Eigene Farbe wählen</button>
+      ${favorites.length ? '<p class="settings-text">Favoriten entfernst du mit langem Drücken.</p>' : ''}
+    </div>
+  `;
+}
+
+function openAccentPicker(){
+  openColorPicker({
+    hex: softAccent(),
+    isFavorite: hex => favoriteColors().some(c => sameColor(c, hex)),
+    onFavorite: toggleFavoriteColor,
+    onPreview: previewSoftAccent,
+    onClose: hex => {
+      if (hex) setSoftAccent(hex); else previewSoftAccent(softAccent());
+      // Beim Schließen über die Zurück-Taste ist schon eine andere Seite dran.
+      if (document.getElementById('accentCustomBtn')) renderSettingsView();
+    }
+  });
+}
+
+function confirmFavoriteRemoval(hex){
+  showToast('Favorit entfernen?', {
+    label: 'Entfernen',
+    onConfirm: () => {
+      toggleFavoriteColor(hex);
+      if (sameColor(hex, softAccent())) setSoftAccent(SOFT_ACCENT_DEFAULT);
+      if (document.getElementById('accentCustomBtn')) renderSettingsView();
+    }
+  });
+}
+
 function colorPageHTML(){
+  if (isSoftStyle()) return softColorPageHTML();
   const currentPreset = State.settings.themePreset || APP_DATA.DEFAULT_THEME_PRESET_ID;
   return `
     <div class="settings-card">
@@ -266,6 +334,7 @@ function reportPageHTML(){
 const SETTINGS_PAGES = {
   entry: { title: 'Was du eintragen möchtest', html: entryPageHTML },
   custom: { title: 'Eigene Symptome und Stimmungen', html: customPageHTML },
+  style: { title: 'Stil', html: stylePageHTML },
   color: { title: 'Farbe', html: colorPageHTML },
   scheme: { title: 'Hell oder dunkel', html: schemePageHTML },
   visibility: { title: 'Auswertung anpassen', html: visibilityPageHTML },
@@ -306,11 +375,12 @@ function overviewHTML(){
       pageRowHTML('entry', detail.short) +
       pageRowHTML('custom'))}
     ${groupHTML('Aussehen',
-      pageRowHTML('color', '', settings.themePreset === 'custom' ? 'Eigene' : (preset ? preset.name : '')) +
+      pageRowHTML('style', '', isSoftStyle() ? 'Weich' : 'Klassisch') +
+      pageRowHTML('color', '', isSoftStyle() ? softAccentName() : settings.themePreset === 'custom' ? 'Eigene' : (preset ? preset.name : '')) +
       pageRowHTML('scheme', '', scheme.label) +
       pageRowHTML('visibility', 'Karten ein- und ausblenden'))}
     ${newViews.length ? groupHTML('Neue Ansichten',
-      newViews.map(v => switchRowHTML(v.label, v.hint, 'data-new-view', v.id, isNewViewOn(/** @type {'newHome'|'newEntry'|'newCalendar'} */ (v.id)))).join('')) : ''}
+      newViews.map(v => switchRowHTML(v.label, v.hint, 'data-new-view', v.id, isNewViewOn(/** @type {'newHome'|'newEntry'} */ (v.id)))).join('')) : ''}
     ${groupHTML('Deine Daten', `
       <button type="button" class="settings-row" id="exportBtn">
         <span class="settings-row-text">Sicherung speichern<small>Alle Einträge und Einstellungen als Datei</small></span>
@@ -556,6 +626,14 @@ function wireSettingsView(){
   document.querySelectorAll('.settings-row[data-scheme]').forEach(btn => {
     btn.onclick = () => handleSchemeSelect(btn.dataset.scheme);
   });
+  document.querySelectorAll('.settings-row[data-ui-style]').forEach(btn => {
+    btn.onclick = () => { setUiStyle(btn.dataset.uiStyle); renderSettingsView(); };
+  });
+  document.querySelectorAll('.accent-swatch').forEach(btn => {
+    btn.onclick = () => { setSoftAccent(btn.dataset.accent); renderSettingsView(); };
+    if ('favorite' in btn.dataset) attachLongPress(btn, () => confirmFavoriteRemoval(btn.dataset.accent));
+  });
+  onClick('accentCustomBtn', openAccentPicker);
   document.querySelectorAll('.settings-row[data-detail-level]').forEach(btn => {
     btn.onclick = () => handleDetailLevelSelect(btn.dataset.detailLevel);
   });
