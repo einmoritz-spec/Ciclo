@@ -52,9 +52,11 @@ export const State = {
   // (detailed) erfasst wird, siehe openDayDetailSheet() in 04-calendar.js.
   // hiddenItems: Array von IDs aus APP_DATA.VISIBILITY_GROUPS, die per langem Druck
   // ausgeblendet wurden (siehe hideItem()/showItem() unten).
+  // newHome/newEntry/newCalendar: Schalter für die neuen Ansichten, siehe
+  // isNewViewOn()/setNewView() unten.
   // Wird in initApp() (10-app-init.js) mit dem gespeicherten Wert aus loadSettings()
   // überschrieben; die Defaults hier gelten nur für Erstinstallationen.
-  settings: { colorScheme: 'system', themePreset: 'wald', detailLevel: 'quick', hiddenItems: [] },
+  settings: { colorScheme: 'system', themePreset: 'wald', detailLevel: 'quick', hiddenItems: [], newHome: false, newEntry: false, newCalendar: false },
 
   // Map von ISO-Datum -> Tages-Log ({ date, pain: [...], symptoms: [...], moods: [...] }),
   // befüllt in initApp() aus loadDayLogs() (01-storage.js). pain ist ein Array,
@@ -162,11 +164,27 @@ export function applyThemePreset(presetId){
   reapplyThemePresetVars();
 }
 
+/** Ist eine der neuen Ansichten eingeschaltet? Einzige Abfrage-Stelle für die
+    Schalter aus APP_DATA.NEW_VIEWS — nur ein ausdrückliches true zählt, alles
+    andere (fehlt, altes Backup) heißt "wie bisher".
+    @param {'newHome'|'newEntry'|'newCalendar'} id */
+export function isNewViewOn(id){
+  return State.settings[id] === true;
+}
+
+/** Schaltet eine neue Ansicht ein oder aus und speichert die Wahl.
+    @param {'newHome'|'newEntry'|'newCalendar'} id
+    @param {boolean} on */
+export function setNewView(id, on){
+  State.settings[id] = on === true;
+  saveSettings(State.settings);
+}
+
 /* ---------------------------------------------------
    SICHTBARKEIT DER AUSWERTUNGS-KARTEN
    Jede Karte der Auswertung kann per langem Druck ausgeblendet
    werden (siehe attachLongPress() unten, verwendet in 08-stats-progress.js)
-   und in den Einstellungen unter "Sichtbare Bereiche"
+   und in den Einstellungen unter "Auswertung anpassen"
    wieder eingeblendet werden (09-settings.js). Die IDs kommen zentral aus
    APP_DATA.VISIBILITY_GROUPS. Persistiert als Teil von State.settings, also
    über dieselbe loadSettings()/saveSettings()-Ablage wie das Farbschema.
@@ -227,7 +245,7 @@ export function attachLongPress(el, onLongPress, duration){
 /** Alle Sichtbarkeits-Items aus APP_DATA.VISIBILITY_GROUPS als flache Liste
     (ohne Gruppierung) — für Stellen, die nur die id->label-Auflösung brauchen,
     nicht die Gruppen-Struktur (z.B. wireVisibilityLongPress() unten). Die
-    Gruppen selbst werden nur für die Anzeige in "Sichtbare Bereiche" (09-
+    Gruppen selbst werden nur für die Anzeige in "Auswertung anpassen" (09-
     settings.js) gebraucht. */
 function flatVisibilityItems(){
   return APP_DATA.VISIBILITY_GROUPS.flatMap(g => g.items);

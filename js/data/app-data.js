@@ -64,6 +64,32 @@ export const APP_DATA = {
   // NICHT verändert werden, nur weil sich der Default ändert.
   DEFAULT_THEME_PRESET_ID: 'wald',
 
+  // Neue Ansichten, die man in den Einstellungen einzeln einschalten kann
+  // (alle standardmäßig aus, "aus" = die App verhält sich wie bisher). "id" ist
+  // zugleich der Schlüssel in State.settings; abfragen immer über isNewViewOn()
+  // (02-state-theme.js). "ready" auf true setzen, sobald die Ansicht wirklich
+  // eingebaut ist — erst dann erscheint der Schalter in den Einstellungen.
+  NEW_VIEWS: [
+    {
+      id: 'newHome',
+      label: 'Startseite „Heute“',
+      hint: 'Nächste Periode und was bei dir gerade typisch ist',
+      ready: false
+    },
+    {
+      id: 'newEntry',
+      label: 'Neues Eintragen',
+      hint: 'Beschwerden und Stimmung mit einem Tipp auswählen',
+      ready: false
+    },
+    {
+      id: 'newCalendar',
+      label: 'Neuer Kalender',
+      hint: 'Ein Tipp zeigt den Tag, geändert wird über Knöpfe',
+      ready: false
+    }
+  ],
+
   // Feingranulare Schmerz-Kategorien für den "Detailliert"-Modus (Einstellungen
   // -> Detailgrad, siehe State.settings.detailLevel). Im "Schnell"-Modus wird
   // ein Schmerztag weiterhin nur pauschal markiert (leeres categories-Array im
@@ -153,7 +179,7 @@ export const APP_DATA = {
         '--color-accent': '#CC8B49',
         '--color-text-heading': '#332A1D',
         '--color-text-day': '#5C4E3D',
-        '--color-text-muted': '#9C8F79',
+        '--color-text-muted': '#736855',
         '--color-period-bg': '#E8C9AE',
         '--color-period-text': '#7A4A28',
         '--color-predicted-rgb': '196, 108, 58',
@@ -192,7 +218,7 @@ export const APP_DATA = {
         '--color-accent': '#5C7A3E',
         '--color-text-heading': '#262C1C',
         '--color-text-day': '#3E4832',
-        '--color-text-muted': '#8B9179',
+        '--color-text-muted': '#666B58',
         '--color-period-bg': '#DFC9A6',
         '--color-period-text': '#6E4A26',
         '--color-predicted-rgb': '166, 84, 58',
@@ -231,7 +257,7 @@ export const APP_DATA = {
         '--color-accent': '#B4603F',
         '--color-text-heading': '#3A1F19',
         '--color-text-day': '#5C4038',
-        '--color-text-muted': '#9C8378',
+        '--color-text-muted': '#796359',
         '--color-period-bg': '#EAC2AE',
         '--color-period-text': '#7A3320',
         '--color-predicted-rgb': '180, 96, 63',
@@ -270,7 +296,7 @@ export const APP_DATA = {
         '--color-accent': '#8C7F63',
         '--color-text-heading': '#2E2C28',
         '--color-text-day': '#4E4A42',
-        '--color-text-muted': '#948C7C',
+        '--color-text-muted': '#6E685A',
         '--color-period-bg': '#DCC9BE',
         '--color-period-text': '#6B4A3E',
         '--color-predicted-rgb': '150, 90, 70',

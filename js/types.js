@@ -119,6 +119,9 @@
  * @property {string} themePreset - id aus APP_DATA.THEME_PRESETS ODER 'custom'
  * @property {string} [customThemeColor] - Basisfarbe (hex) für "Eigene Farbe", nur wenn themePreset === 'custom'
  * @property {'quick'|'detailed'} detailLevel
+ * @property {boolean} [newHome] - neue Startseite „Heute“ (APP_DATA.NEW_VIEWS), fehlt = aus
+ * @property {boolean} [newEntry] - neues Eintragen, fehlt = aus
+ * @property {boolean} [newCalendar] - neue Kalenderansicht, fehlt = aus
  * @property {string[]} hiddenItems - IDs aus APP_DATA.VISIBILITY_GROUPS[].items, die ausgeblendet sind
  */
 
