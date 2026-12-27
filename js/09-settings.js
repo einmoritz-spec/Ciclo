@@ -13,8 +13,9 @@ import { APP_DATA } from './data/app-data.js';
    EINSTELLUNGEN
    Eigener Sub-Flow wie 06-import.js (kein Bottom-Nav-Tab, eigener Zurück-
    Header), erreichbar über das Drei-Punkte-Icon oben rechts. Eine Übersicht
-   mit Gruppen (Neue Ansichten, Erfassen, Aussehen, Deine Daten), alle Details
-   liegen eine Ebene tiefer auf eigenen Unterseiten (SETTINGS_PAGES unten).
+   mit Gruppen (Ansichten, Aussehen, Eintragen, Daten) und genau einer Zeile pro
+   Einstellung, ohne Erklärtext. Erklärungen und Details liegen eine Ebene tiefer
+   auf eigenen Unterseiten (SETTINGS_PAGES unten).
    Welche Unterseite offen ist, steht in history.state.page — so führen die
    Zurück-Taste und ein Neuladen von selbst an die richtige Stelle.
 
@@ -35,7 +36,7 @@ let showCustomPalette = false;
 const COLOR_SCHEMES = [
   { id: 'light', label: 'Hell' },
   { id: 'dark', label: 'Dunkel' },
-  { id: 'system', label: 'System', hint: 'Richtet sich nach deinem Gerät' }
+  { id: 'system', label: 'Wie das Gerät' }
 ];
 
 const UI_STYLES = [
@@ -44,8 +45,8 @@ const UI_STYLES = [
 ];
 
 const DETAIL_LEVELS = [
-  { id: 'quick', label: 'Nur Schmerztage', short: 'Nur Schmerztage', hint: 'Langes Drücken auf einen Tag markiert ihn als Schmerztag.' },
-  { id: 'detailed', label: 'Schmerzen, Symptome und Stimmung', short: 'Schmerzen, Symptome, Stimmung', hint: 'Langes Drücken auf einen Tag öffnet die Eingabe mit Art, Stärke und Tageszeit.' }
+  { id: 'quick', label: 'Nur Schmerztage', hint: 'Langes Drücken auf einen Tag markiert ihn als Schmerztag.' },
+  { id: 'detailed', label: 'Alles', hint: 'Schmerzen, Symptome und Stimmung. Langes Drücken auf einen Tag öffnet die Eingabe mit Art, Stärke und Tageszeit.' }
 ];
 
 /** Auswahl mit genau einer aktiven Zeile (Häkchen rechts). */
@@ -137,12 +138,12 @@ function defaultReportRange(){
   return { fromISO, toISO };
 }
 
-/** Schalterzeile mit Titel, optionalem Hinweis und einem data-Attribut, an dem
-    wireSettingsView() erkennt, was geschaltet wird. */
-function switchRowHTML(label, hint, dataAttr, id, on){
+/** Schalterzeile mit Titel und einem data-Attribut, an dem wireSettingsView()
+    erkennt, was geschaltet wird. */
+function switchRowHTML(label, dataAttr, id, on){
   return `
     <label class="switch-row">
-      <span class="switch-row-text">${label}${hint ? `<small>${hint}</small>` : ''}</span>
+      <span class="switch-row-text">${label}</span>
       <input type="checkbox" role="switch" class="switch-input" ${dataAttr}="${id}" ${on ? 'checked' : ''}>
     </label>
   `;
@@ -284,16 +285,24 @@ function visibilityPageHTML(){
     ${APP_DATA.VISIBILITY_GROUPS.map(group => `
       <h2 class="settings-group-title">${group.label}</h2>
       <div class="settings-card settings-list">
-        ${group.items.map(i => switchRowHTML(i.label, '', 'data-vis-id', i.id, !isItemHidden(i.id))).join('')}
+        ${group.items.map(i => switchRowHTML(i.label, 'data-vis-id', i.id, !isItemHidden(i.id))).join('')}
       </div>
     `).join('')}
+  `;
+}
+
+function backupPageHTML(){
+  return `
+    <div class="settings-card">
+      <p class="settings-text">Speichert alle Einträge und Einstellungen als Datei. Damit kannst du sie später oder auf einem anderen Gerät wieder einspielen.</p>
+      <button type="button" class="settings-action-btn" id="exportBtn">Sicherung speichern</button>
+    </div>
   `;
 }
 
 function restorePageHTML(){
   return `
     <div class="settings-card">
-      <h2 class="settings-heading">Aus Ciclo</h2>
       <p class="settings-text">Wähle eine Sicherung, die du vorher gespeichert hast. Sie ersetzt alles, was jetzt in der App steht.</p>
       <label class="settings-action-btn">
         Sicherung auswählen
@@ -301,11 +310,6 @@ function restorePageHTML(){
       </label>
       <p class="import-error" id="settingsError" role="alert"></p>
       <p class="settings-text" id="settingsStatus" role="status"></p>
-    </div>
-    <div class="settings-card">
-      <h2 class="settings-heading">Aus Drip</h2>
-      <p class="settings-text">Übernimmt deine Perioden aus einem Drip-Export. Deine Einträge in Ciclo bleiben erhalten.</p>
-      <button type="button" class="settings-action-btn settings-action-btn--secondary" id="dripImportBtn">Aus Drip importieren</button>
     </div>
   `;
 }
@@ -332,27 +336,32 @@ function reportPageHTML(){
 }
 
 const SETTINGS_PAGES = {
-  entry: { title: 'Was du eintragen möchtest', html: entryPageHTML },
-  custom: { title: 'Eigene Symptome und Stimmungen', html: customPageHTML },
+  visibility: { title: 'Auswertung anpassen', html: visibilityPageHTML },
   style: { title: 'Stil', html: stylePageHTML },
   color: { title: 'Farbe', html: colorPageHTML },
   scheme: { title: 'Hell oder dunkel', html: schemePageHTML },
-  visibility: { title: 'Auswertung anpassen', html: visibilityPageHTML },
+  entry: { title: 'Umfang', html: entryPageHTML },
+  custom: { title: 'Eigene Symptome und Stimmungen', html: customPageHTML },
+  backup: { title: 'Sicherung speichern', html: backupPageHTML },
   restore: { title: 'Sicherung einspielen', html: restorePageHTML },
   report: { title: 'Bericht als PDF', html: reportPageHTML }
 };
 
 /* ---------- Übersicht ---------- */
 
-/** Zeile, die eine Unterseite öffnet, mit dem aktuellen Wert rechts. */
-function pageRowHTML(pageId, hint, value){
+/** Zeile, die weiterführt, mit dem aktuellen Wert rechts. */
+function linkRowHTML(label, attr, value = ''){
   return `
-    <button type="button" class="settings-row" data-settings-page="${pageId}">
-      <span class="settings-row-text">${SETTINGS_PAGES[pageId].title}${hint ? `<small>${hint}</small>` : ''}</span>
+    <button type="button" class="settings-row" ${attr}>
+      <span class="settings-row-text">${label}</span>
       ${value ? `<span class="settings-row-value">${value}</span>` : ''}
       <span class="settings-row-chevron" aria-hidden="true">›</span>
     </button>
   `;
+}
+
+function pageRowHTML(pageId, value = ''){
+  return linkRowHTML(SETTINGS_PAGES[pageId].title, `data-settings-page="${pageId}"`, value);
 }
 
 function groupHTML(title, rowsHTML){
@@ -371,22 +380,21 @@ function overviewHTML(){
   const newViews = APP_DATA.NEW_VIEWS.filter(v => v.ready);
 
   return `
-    ${groupHTML('Erfassen',
-      pageRowHTML('entry', detail.short) +
-      pageRowHTML('custom'))}
+    ${groupHTML('Ansichten',
+      newViews.map(v => switchRowHTML(v.label, 'data-new-view', v.id, isNewViewOn(/** @type {'newHome'|'newEntry'} */ (v.id)))).join('') +
+      pageRowHTML('visibility'))}
     ${groupHTML('Aussehen',
-      pageRowHTML('style', '', isSoftStyle() ? 'Weich' : 'Klassisch') +
-      pageRowHTML('color', '', isSoftStyle() ? softAccentName() : settings.themePreset === 'custom' ? 'Eigene' : (preset ? preset.name : '')) +
-      pageRowHTML('scheme', '', scheme.label) +
-      pageRowHTML('visibility', 'Karten ein- und ausblenden'))}
-    ${newViews.length ? groupHTML('Neue Ansichten',
-      newViews.map(v => switchRowHTML(v.label, v.hint, 'data-new-view', v.id, isNewViewOn(/** @type {'newHome'|'newEntry'} */ (v.id)))).join('')) : ''}
-    ${groupHTML('Deine Daten', `
-      <button type="button" class="settings-row" id="exportBtn">
-        <span class="settings-row-text">Sicherung speichern<small>Alle Einträge und Einstellungen als Datei</small></span>
-      </button>` +
-      pageRowHTML('restore', 'Auch aus Drip') +
-      pageRowHTML('report', 'Zum Beispiel für die Arztpraxis'))}
+      pageRowHTML('style', isSoftStyle() ? 'Weich' : 'Klassisch') +
+      pageRowHTML('color', isSoftStyle() ? softAccentName() : settings.themePreset === 'custom' ? 'Eigene' : (preset ? preset.name : '')) +
+      pageRowHTML('scheme', scheme.label))}
+    ${groupHTML('Eintragen',
+      pageRowHTML('entry', detail.label) +
+      pageRowHTML('custom'))}
+    ${groupHTML('Daten',
+      pageRowHTML('backup') +
+      pageRowHTML('restore') +
+      linkRowHTML('Aus Drip übernehmen', 'id="dripImportRow"') +
+      pageRowHTML('report'))}
   `;
 }
 
@@ -649,7 +657,11 @@ function wireSettingsView(){
     };
   });
   document.querySelectorAll('.switch-input[data-new-view]').forEach(input => {
-    input.onchange = () => setNewView(input.dataset.newView, input.checked);
+    input.onchange = () => {
+      setNewView(input.dataset.newView, input.checked);
+      const view = APP_DATA.NEW_VIEWS.find(v => v.id === input.dataset.newView);
+      if (input.checked && view) showToast(view.hint);
+    };
   });
   document.querySelectorAll('.switch-input[data-vis-id]').forEach(input => {
     input.onchange = () => {
@@ -657,7 +669,7 @@ function wireSettingsView(){
     };
   });
   onClick('exportBtn', handleExportClick);
-  onClick('dripImportBtn', () => goImport());
+  onClick('dripImportRow', () => goImport());
   onClick('reportGenerateBtn', handleGenerateReport);
   const backupInput = document.getElementById('importBackupInput');
   if (backupInput) backupInput.onchange = handleBackupFileSelected;

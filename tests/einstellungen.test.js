@@ -6,6 +6,7 @@ import { goSettings, renderSettingsView } from '../js/09-settings.js';
 import { APP_DATA } from '../js/data/app-data.js';
 
 const $ = sel => document.querySelector(sel);
+const PAGES = ['visibility', 'style', 'color', 'scheme', 'entry', 'custom', 'backup', 'restore', 'report'];
 const title = () => $('.app-title').textContent;
 
 describe('Einstellungen', () => {
@@ -21,12 +22,36 @@ describe('Einstellungen', () => {
   it('zeigt auf der Übersicht alle Bereiche als Zeilen', () => {
     expect(title()).toBe('Einstellungen');
     expect([...document.querySelectorAll('[data-settings-page]')].map(b => b.dataset.settingsPage))
-      .toEqual(['entry', 'custom', 'style', 'color', 'scheme', 'visibility', 'restore', 'report']);
+      .toEqual(PAGES);
+    expect($('#dripImportRow')).not.toBeNull();
+  });
+
+  it('kommt auf der Übersicht ohne Erklärtexte aus', () => {
+    expect(document.querySelectorAll('.settings-scroll small, .settings-scroll p')).toHaveLength(0);
+  });
+
+  it('erklärt eine neue Ansicht erst beim Einschalten', () => {
+    State.settings.newEntry = false;
+    renderSettingsView();
+    const input = $('[data-new-view="newEntry"]');
+    input.click();
+    expect($('.visibility-toast').textContent).toBe(APP_DATA.NEW_VIEWS.find(v => v.id === 'newEntry').hint);
+    $('.visibility-toast').remove();
+    input.click();
+    expect($('.visibility-toast')).toBeNull();
+  });
+
+  it('führt zur Sicherung und zum Drip-Import', () => {
+    $('[data-settings-page="backup"]').click();
     expect($('#exportBtn')).not.toBeNull();
+    goSettings();
+    $('#dripImportRow').click();
+    expect(history.state.view).toBe('import');
+    expect(title()).toBe('Aus Drip übernehmen');
   });
 
   it('öffnet jede Unterseite und merkt sie sich für Neuladen und Zurück', () => {
-    ['entry', 'custom', 'style', 'color', 'scheme', 'visibility', 'restore', 'report'].forEach(page => {
+    PAGES.forEach(page => {
       goSettings();
       $(`[data-settings-page="${page}"]`).click();
       expect(history.state).toEqual({ view: 'settings', page });

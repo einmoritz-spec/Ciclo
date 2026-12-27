@@ -132,7 +132,7 @@ function importPickerHTML(){
   return `
     <div class="placeholder-content">
       <p class="placeholder-title">CSV-Datei wählen</p>
-      <p class="placeholder-text">Export aus Drip (Einstellungen → Daten exportieren) hier auswählen. Es werden ausschließlich Datum und Blutungsstärke gelesen, um Periodenbeginn/-ende zu erkennen — alle anderen Spalten werden ignoriert.</p>
+      <p class="placeholder-text">Exportiere deine Daten in Drip unter Einstellungen → Daten exportieren und wähle die Datei hier aus. Ciclo übernimmt daraus nur deine Perioden. Deine bisherigen Einträge bleiben erhalten.</p>
       <label class="file-picker-btn">
         Datei auswählen
         <input type="file" accept=".csv,text/csv" id="importFileInput" hidden>
@@ -238,7 +238,7 @@ export function renderImportView(){
   app.innerHTML = `
     <header class="app-header back-header">
       <button type="button" class="back-btn" id="importBackBtn" aria-label="Zurück">←</button>
-      <span class="app-title">Drip-Import</span>
+      <span class="app-title">Aus Drip übernehmen</span>
       <span class="header-spacer"></span>
     </header>
     <div class="import-scroll">
