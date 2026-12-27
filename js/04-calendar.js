@@ -145,7 +145,7 @@ function dayMarkersHTML(iso){
   if (hasPain){
     markerClass = 'day-marker--pain';
     baseStyle = painMarkerStyle(entry);
-    secondaryVar = hasSymptom ? '--color-accent' : (hasMood ? '--color-text-heading' : null);
+    secondaryVar = hasSymptom ? '--color-symptom' : (hasMood ? '--color-text-heading' : null);
   } else if (hasSymptom){
     markerClass = 'day-marker--symptom';
     secondaryVar = hasMood ? '--color-text-heading' : null;

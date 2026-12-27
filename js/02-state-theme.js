@@ -1,5 +1,6 @@
 import { saveSettings, saveThemeOverrides } from './01-storage.js';
 import { generateEarthyTheme } from './03-utils.js';
+import { SOFT_ACCENT_DEFAULT, SOFT_BG, isHexColor, sameColor, softAccentTones } from './18-weiche-farben.js';
 import { APP_DATA } from './data/app-data.js';
 
 /**
@@ -55,9 +56,11 @@ export const State = {
   // ausgeblendet wurden (siehe hideItem()/showItem() unten).
   // newHome/newEntry/newCalendar: Schalter für die neuen Ansichten, siehe
   // isNewViewOn()/setNewView() unten.
+  // uiStyle: 'classic' | 'soft' (weiches Design, css/weich.css), siehe setUiStyle().
+  // softAccent/favoriteColors: Akzentfarbe des weichen Designs und eigene Favoriten.
   // Wird in initApp() (10-app-init.js) mit dem gespeicherten Wert aus loadSettings()
   // überschrieben; die Defaults hier gelten nur für Erstinstallationen.
-  settings: { colorScheme: 'system', themePreset: 'wald', detailLevel: 'quick', hiddenItems: [], newHome: false, newEntry: false, newCalendar: false },
+  settings: { colorScheme: 'system', themePreset: 'wald', detailLevel: 'quick', hiddenItems: [], newHome: false, newEntry: false, newCalendar: false, uiStyle: 'classic', softAccent: SOFT_ACCENT_DEFAULT, favoriteColors: [] },
 
   // Map von ISO-Datum -> Tages-Log ({ date, pain: [...], symptoms: [...], moods: [...] }),
   // befüllt in initApp() aus loadDayLogs() (01-storage.js). pain ist ein Array,
@@ -123,7 +126,7 @@ function applyThemeVars(overrides) {
 
 /** Liefert das aktuell aufgelöste Hell/Dunkel ('light'|'dark'), unabhängig davon,
     ob State.settings.colorScheme auf 'system' steht oder fest gesetzt ist. */
-function resolvedColorScheme(){
+export function resolvedColorScheme(){
   return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
 
@@ -136,6 +139,16 @@ function resolvedColorScheme(){
     diesen Schritt bliebe die Statusleiste unabhängig vom gewählten Farbthema
     fest auf der Farbe aus index.html (Wald, das Default-Thema) stehen. */
 function reapplyThemePresetVars(){
+  document.documentElement.dataset.style = isSoftStyle() ? 'soft' : 'classic';
+  if (isSoftStyle()){
+    // Die --color-*-Variablen kommen dann aus css/weich.css; Inline-Werte des
+    // Farbthemas würden sie überdecken.
+    Object.keys(APP_DATA.THEME_PRESETS[0].light).forEach(key => document.documentElement.style.removeProperty(key));
+    previewSoftAccent(softAccent());
+    setStatusBarColor(SOFT_BG[resolvedColorScheme()]);
+    return;
+  }
+  setSoftTones(null);
   const presetId = State.settings.themePreset || APP_DATA.DEFAULT_THEME_PRESET_ID;
   let vars;
   if (presetId === 'custom' && State.settings.customThemeColor){
@@ -153,8 +166,65 @@ function reapplyThemePresetVars(){
   applyThemeVars(vars);
   saveThemeOverrides(vars);
 
-  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-  if (metaThemeColor && vars['--color-header-bg']) metaThemeColor.setAttribute('content', vars['--color-header-bg']);
+  setStatusBarColor(vars['--color-header-bg']);
+}
+
+function setStatusBarColor(color){
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && color) meta.setAttribute('content', color);
+}
+
+/* ---------- Weiches Design (css/weich.css) ---------- */
+
+/** Nur ein ausdrückliches 'soft' zählt, alles andere heißt "wie bisher". */
+export function isSoftStyle(){
+  return State.settings.uiStyle === 'soft';
+}
+
+/** @param {'classic'|'soft'} style */
+export function setUiStyle(style){
+  State.settings.uiStyle = style;
+  saveSettings(State.settings);
+  reapplyThemePresetVars();
+}
+
+/** Akzentfarbe des weichen Designs. Unabhängig vom Farbthema des klassischen,
+    damit beim Umschalten jede Wahl erhalten bleibt. Geprüft, weil der Wert aus
+    einer Sicherungsdatei stammen kann. */
+export function softAccent(){
+  const { softAccent: hex } = State.settings;
+  return isHexColor(hex) ? hex : SOFT_ACCENT_DEFAULT;
+}
+
+export function setSoftAccent(hex){
+  State.settings.softAccent = hex;
+  saveSettings(State.settings);
+  reapplyThemePresetVars();
+}
+
+/** Zeigt eine Farbe an, ohne sie zu speichern (Farbwähler). */
+export function previewSoftAccent(hex){
+  // Orange ist in css/weich.css von Hand abgestimmt, dafür nichts berechnen.
+  setSoftTones(sameColor(hex, SOFT_ACCENT_DEFAULT) ? null : softAccentTones(hex, resolvedColorScheme()));
+}
+
+function setSoftTones(tones){
+  const root = document.documentElement.style;
+  Object.keys(tones || softAccentTones(SOFT_ACCENT_DEFAULT, 'light')).forEach(name => {
+    if (tones) root.setProperty(name, tones[name]); else root.removeProperty(name);
+  });
+}
+
+/** @returns {string[]} */
+export function favoriteColors(){
+  const { favoriteColors: list } = State.settings;
+  return Array.isArray(list) ? list.filter(isHexColor) : [];
+}
+
+export function toggleFavoriteColor(hex){
+  const list = favoriteColors();
+  State.settings.favoriteColors = list.some(c => sameColor(c, hex)) ? list.filter(c => !sameColor(c, hex)) : [...list, hex];
+  saveSettings(State.settings);
 }
 
 /** Wechselt das Farbthema (Sand/Wald/Ton/Stein, siehe APP_DATA.THEME_PRESETS)

@@ -33,6 +33,10 @@
      Periodentagen. */
   --color-pain: #7C6FA8;
 
+  /* Symptome (Punkte, Diagramme). Klassisch = Akzentfarbe, im weichen Design
+     eine eigene Farbe, weil der Akzent dort die Periode zeigt. */
+  --color-symptom: var(--color-accent);
+
   /* Gute und belastete Stimmung in der Auswertung. Gelten für alle Farbthemen. */
   --color-mood: #2F7DB0;
   --color-mood-bad: #B06A14;
@@ -289,7 +293,7 @@ button{
 .day-marker--symptom{
   width: 6px;
   height: 6px;
-  background: var(--color-accent);
+  background: var(--color-symptom);
 }
 .day-marker--mood{
   width: 6px;
@@ -563,7 +567,7 @@ button{
 .cal-key--expected{ background: none; border: 1.5px dashed var(--color-period-text); }
 .cal-dot{ flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; }
 .cal-dot--pain{ background: var(--color-pain); }
-.cal-dot--symptom{ background: var(--color-accent); }
+.cal-dot--symptom{ background: var(--color-symptom); }
 .cal-dot--mood{ background: var(--color-mood, var(--color-text-heading)); }
 .cal-dot--note{ box-shadow: inset 0 0 0 1.5px var(--color-text-day); }
 
@@ -1300,7 +1304,7 @@ body:has(.entry-sheet) .visibility-toast{ top: calc(76px + env(safe-area-inset-t
 }
 .today-dot--pain{ background: var(--color-pain); }
 .today-dot--mood{ background: var(--color-mood, var(--color-text-heading)); }
-.today-dot--symptom{ background: var(--color-accent); }
+.today-dot--symptom{ background: var(--color-symptom); }
 .today-note{
   font-size: 14px;
   line-height: 1.5;

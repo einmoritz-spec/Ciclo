@@ -106,7 +106,7 @@ export function categoryBarChartSVG(entries, barColorVar){
     der Farben durch die ganze App zieht. */
 function kindColorVar(kind){
   if (kind === 'pain') return '--color-pain';
-  if (kind === 'symptom') return '--color-accent';
+  if (kind === 'symptom') return '--color-symptom';
   return '--color-text-heading';
 }
 

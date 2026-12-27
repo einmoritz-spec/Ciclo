@@ -1,5 +1,5 @@
 import { loadCustomItems, loadDayLogs, loadPeriods, loadSettings } from './01-storage.js';
-import { State, applyColorScheme } from './02-state-theme.js';
+import { State, applyColorScheme, isSoftStyle } from './02-state-theme.js';
 import { renderViewByState, replaceView } from './05-navigation.js';
 import { isTodayEnabled } from './14-today.js';
 import { APP_DATA } from './data/app-data.js';
@@ -40,6 +40,14 @@ export function initApp(){
       if (State.settings.colorScheme === 'system') applyColorScheme('system');
     });
   }
+
+  // Weiches Design: kurzes Vibrieren beim Antippen, passend zum Eindrücken der
+  // Tasten (nur wo das Gerät es kann). Bei click statt pointerdown, sonst
+  // vibriert schon das Scrollen im Kalender.
+  document.addEventListener('click', e => {
+    if (!isSoftStyle() || !navigator.vibrate) return;
+    if (e.target instanceof Element && e.target.closest('button, .switch-input')) navigator.vibrate(6);
+  });
 
   // Bei einem Reload überlebt history.state für den aktuellen Verlaufseintrag
   // (siehe pushView/replaceView in 05-navigation.js) — so bleibt man z.B. nach

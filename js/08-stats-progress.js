@@ -38,7 +38,7 @@ const TABS = [
 ];
 const KINDS = [
   { id: 'pain', label: 'Schmerz', color: '--color-pain' },
-  { id: 'symptom', label: 'Symptome', color: '--color-accent' },
+  { id: 'symptom', label: 'Symptome', color: '--color-symptom' },
   { id: 'mood', label: 'Stimmung', color: '--color-mood' }
 ];
 const kindColor = kind => KINDS.find(k => k.id === kind).color;

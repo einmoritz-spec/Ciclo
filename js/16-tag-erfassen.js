@@ -236,7 +236,7 @@ export function openEntrySheet(iso, onClose){
         <section class="entry-card" data-card="period"></section>
         <section class="entry-card" data-card="mood" style="--kind:var(--color-mood, var(--color-text-heading))"></section>
         <section class="entry-card" data-card="pain" style="--kind:var(--color-pain)"></section>
-        <section class="entry-card" data-card="symptom" style="--kind:var(--color-accent)"></section>
+        <section class="entry-card" data-card="symptom" style="--kind:var(--color-symptom)"></section>
         <section class="entry-card"><h3><label for="entryNote">Notiz</label></h3>
           <textarea class="day-note-textarea" id="entryNote" placeholder="Optional, zum Beispiel Medikamente oder Anlass">${escapeAttr(sheet.note)}</textarea></section>
       </div>
