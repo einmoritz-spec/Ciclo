@@ -79,14 +79,14 @@ export const APP_DATA = {
     {
       id: 'newEntry',
       label: 'Neues Eintragen',
-      hint: 'Beschwerden und Stimmung mit einem Tipp auswählen',
-      ready: false
+      hint: 'Beschwerden und Stimmung mit einem Tipp auswählen, im Kalender lange auf den Tag drücken',
+      ready: true
     },
     {
       id: 'newCalendar',
       label: 'Neuer Kalender',
       hint: 'Ein Tipp zeigt den Tag, geändert wird über Knöpfe',
-      ready: false
+      ready: true
     }
   ],
 

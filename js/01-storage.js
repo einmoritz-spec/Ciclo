@@ -21,7 +21,7 @@ import { APP_DATA } from './data/app-data.js';
  * @typedef {import('./types.js').AppSettings} AppSettings
  */
 
-function generatePeriodId() {
+export function generatePeriodId() {
   return 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
 }
 
@@ -39,7 +39,7 @@ export function loadPeriods() {
 }
 
 /** @param {Period[]} periods */
-function savePeriods(periods) {
+export function savePeriods(periods) {
   try {
     localStorage.setItem(APP_DATA.STORAGE_KEYS.PERIODS, JSON.stringify(periods));
     return true;
@@ -242,6 +242,20 @@ function upsertDayEntry(iso, mutate){
   return dayLogs;
 }
 
+/** Setzt Schmerzen, Symptome und Stimmungen eines Tages auf einen früheren
+    Stand zurück ("Rückgängig" im neuen Eintragen, 16-tag-erfassen.js). Die
+    Notiz bleibt, wie sie ist.
+    @param {string} iso
+    @param {DayLog} snapshot
+    @returns {DayLog[]} */
+export function restoreDayItems(iso, snapshot){
+  return upsertDayEntry(iso, entry => {
+    entry.pain = snapshot.pain;
+    entry.symptoms = snapshot.symptoms;
+    entry.moods = snapshot.moods;
+  });
+}
+
 /** "Schnell"-Modus: schaltet EINEN generischen Schmerz-Eintrag (ohne Kategorie/
     Intensität/Tageszeit) für das Datum um — unabhängig von evtl. bereits im
     Detailgrad "Detailliert" erfassten Symptomen/Stimmungen an diesem Tag, die
@@ -265,9 +279,10 @@ export function togglePainDayQuick(iso){
     Einträge an vergangenen Tagen) berechnet; ohne `time` fällt es auf den
     aktuellen Zeitpunkt zurück.
     @param {string} iso
-    @param {{category: string|null, intensity: number|null, timeOfDay: import('./types.js').PainTimeOfDay|null, note?: string|null, time?: string}} draft
+    `loggedAt` (auch null = Uhrzeit unbekannt) hat Vorrang vor `time`.
+    @param {{category: string|null, intensity: number|null, timeOfDay: import('./types.js').PainTimeOfDay|null, note?: string|null, time?: string, loggedAt?: string|null}} draft
     @returns {DayLog[]} */
-export function addPainEntry(iso, { category, intensity, timeOfDay, note, time }){
+export function addPainEntry(iso, { category, intensity, timeOfDay, note, time, loggedAt }){
   return upsertDayEntry(iso, entry => {
     entry.pain.push({
       id: generateEntryId('p'),
@@ -275,7 +290,7 @@ export function addPainEntry(iso, { category, intensity, timeOfDay, note, time }
       intensity: intensity ?? null,
       timeOfDay: timeOfDay || null,
       note: note ? note.trim() : null,
-      loggedAt: time ? stampFromDateAndTime(iso, time) : nowStamp()
+      loggedAt: loggedAt !== undefined ? loggedAt : (time ? stampFromDateAndTime(iso, time) : nowStamp())
     });
   });
 }
@@ -297,10 +312,11 @@ export function removePainEntry(iso, entryId){
     updateSymptomOccurrenceTime() unten (langer Druck auf den Chip).
     @param {string} iso
     @param {string} catalogId
+    @param {string|null} [loggedAt] - null = Uhrzeit unbekannt, ohne Angabe: jetzt
     @returns {DayLog[]} */
-export function addSymptomOccurrence(iso, catalogId){
+export function addSymptomOccurrence(iso, catalogId, loggedAt = nowStamp()){
   return upsertDayEntry(iso, entry => {
-    entry.symptoms.push({ id: generateEntryId('sy'), catalogId, loggedAt: nowStamp() });
+    entry.symptoms.push({ id: generateEntryId('sy'), catalogId, loggedAt });
   });
 }
 
@@ -324,10 +340,11 @@ export function updateSymptomOccurrenceTime(iso, entryId, hhmm){
 /** Wie addSymptomOccurrence(), nur für Stimmungs-Chips.
     @param {string} iso
     @param {string} catalogId
+    @param {string|null} [loggedAt]
     @returns {DayLog[]} */
-export function addMoodOccurrence(iso, catalogId){
+export function addMoodOccurrence(iso, catalogId, loggedAt = nowStamp()){
   return upsertDayEntry(iso, entry => {
-    entry.moods.push({ id: generateEntryId('mo'), catalogId, loggedAt: nowStamp() });
+    entry.moods.push({ id: generateEntryId('mo'), catalogId, loggedAt });
   });
 }
 

@@ -19,6 +19,9 @@ js/01-storage.js        Persistenz (localStorage)
 js/02-state-theme.js    Globaler State + Farbthemen
 js/03-utils.js          Reine Rechenfunktionen (Datum, Zyklus-Vorhersage, Stats)
 js/04-calendar.js       Kalender-View + Tages-Erfassungs-Sheet
+js/15-perioden.js       Perioden ändern mit Rückgängig (neue Ansichten)
+js/16-tag-erfassen.js   Neues Eintragen (Schalter in den Einstellungen)
+js/17-kalender-neu.js   Neuer Kalender (Schalter in den Einstellungen)
 js/05-navigation.js     Bottom-Nav + Zurück-Taste
 js/06-import.js         Drip-CSV-Import
 js/07-chart.js          Diagramme für den PDF-Bericht
