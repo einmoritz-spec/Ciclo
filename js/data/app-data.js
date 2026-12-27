@@ -65,6 +65,32 @@ export const APP_DATA = {
   // NICHT verändert werden, nur weil sich der Default ändert.
   DEFAULT_THEME_PRESET_ID: 'wald',
 
+  // Neue Ansichten, die man in den Einstellungen einzeln einschalten kann
+  // (alle standardmäßig aus, "aus" = die App verhält sich wie bisher). "id" ist
+  // zugleich der Schlüssel in State.settings; abfragen immer über isNewViewOn()
+  // (02-state-theme.js). "ready" auf true setzen, sobald die Ansicht wirklich
+  // eingebaut ist — erst dann erscheint der Schalter in den Einstellungen.
+  NEW_VIEWS: [
+    {
+      id: 'newHome',
+      label: 'Startseite „Heute“',
+      hint: 'Nächste Periode und was bei dir gerade typisch ist',
+      ready: false
+    },
+    {
+      id: 'newEntry',
+      label: 'Neues Eintragen',
+      hint: 'Beschwerden und Stimmung mit einem Tipp auswählen',
+      ready: false
+    },
+    {
+      id: 'newCalendar',
+      label: 'Neuer Kalender',
+      hint: 'Ein Tipp zeigt den Tag, geändert wird über Knöpfe',
+      ready: false
+    }
+  ],
+
   // Feingranulare Schmerz-Kategorien für den "Detailliert"-Modus (Einstellungen
   // -> Detailgrad, siehe State.settings.detailLevel). Im "Schnell"-Modus wird
   // ein Schmerztag weiterhin nur pauschal markiert (leeres categories-Array im

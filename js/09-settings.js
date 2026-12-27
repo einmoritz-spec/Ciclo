@@ -1,5 +1,5 @@
 import { deleteCustomItem, exportAllData, importAllData, loadCustomItems, loadDayLogs, loadPeriods, loadSettings, renameCustomItem, saveSettings } from './01-storage.js';
-import { State, applyColorScheme, applyThemePreset, hideItem, isItemHidden, moodCatalog, showItem, symptomCatalog } from './02-state-theme.js';
+import { State, applyColorScheme, applyThemePreset, hideItem, isItemHidden, isNewViewOn, moodCatalog, setNewView, showItem, symptomCatalog } from './02-state-theme.js';
 import { addDays, average, computeChartData, computeItemFrequency, computePainStats, computePhaseOccurrenceStats, computeTimeOfDayMatrix, daysBetween, escapeAttr, formatISODate, generateEarthyTheme, parseISODate, topItemsFromCounts } from './03-utils.js';
 import { pushView } from './05-navigation.js';
 import { goImport } from './06-import.js';
@@ -194,6 +194,24 @@ function customCategoriesSectionHTML(){
   `;
 }
 
+/** Schalter für die neuen Ansichten (APP_DATA.NEW_VIEWS). Zeigt nur Ansichten,
+    die schon eingebaut sind (ready) — ohne solche bleibt der Abschnitt weg. */
+function newViewsSectionHTML(){
+  const views = APP_DATA.NEW_VIEWS.filter(v => v.ready);
+  if (!views.length) return '';
+  return `
+    <section class="settings-section">
+      <h2 class="settings-heading">Neue Ansichten</h2>
+      ${views.map(v => `
+        <label class="switch-row">
+          <span class="switch-row-text">${v.label}<small>${v.hint}</small></span>
+          <input type="checkbox" role="switch" class="switch-input" data-new-view="${v.id}" ${isNewViewOn(v.id) ? 'checked' : ''}>
+        </label>
+      `).join('')}
+    </section>
+  `;
+}
+
 function settingsContentHTML(){
   const settings = loadSettings();
   const currentScheme = settings.colorScheme || 'system';
@@ -202,6 +220,7 @@ function settingsContentHTML(){
   const { fromISO, toISO } = defaultReportRange();
 
   return `
+    ${newViewsSectionHTML()}
     <section class="settings-section">
       <h2 class="settings-heading">Design</h2>
       <p class="settings-label">Farbschema</p>
@@ -301,6 +320,9 @@ function handleBackupFileSelected(event){
       if (!Array.isArray(State.settings.hiddenItems)) State.settings.hiddenItems = [];
       if (!State.settings.themePreset) State.settings.themePreset = APP_DATA.DEFAULT_THEME_PRESET_ID;
       if (!State.settings.detailLevel) State.settings.detailLevel = 'quick';
+      // Ältere Backups kennen neuere Einstellungen nicht: den zusammengeführten
+      // Stand sichern, damit er auch nach dem nächsten Start gilt.
+      saveSettings(State.settings);
       applyColorScheme(State.settings.colorScheme || 'system');
       renderSettingsView();
     } catch (err){
@@ -504,6 +526,9 @@ function wireSettingsView(){
   });
   document.querySelectorAll('#detailLevelRow .settings-pill').forEach(btn => {
     btn.onclick = () => handleDetailLevelSelect(btn.dataset.detailLevel);
+  });
+  document.querySelectorAll('.switch-input[data-new-view]').forEach(input => {
+    input.onchange = () => setNewView(input.dataset.newView, input.checked);
   });
   document.getElementById('exportBtn').onclick = handleExportClick;
   document.getElementById('importBackupInput').onchange = handleBackupFileSelected;
