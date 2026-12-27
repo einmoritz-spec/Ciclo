@@ -70,17 +70,18 @@ export const APP_DATA = {
   // zugleich der Schlüssel in State.settings; abfragen immer über isNewViewOn()
   // (02-state-theme.js). "ready" auf true setzen, sobald die Ansicht wirklich
   // eingebaut ist — erst dann erscheint der Schalter in den Einstellungen.
+  // "hint" erscheint kurz am unteren Rand, wenn man die Ansicht einschaltet.
   NEW_VIEWS: [
     {
       id: 'newHome',
       label: 'Startseite „Heute“',
-      hint: 'Nächste Periode und was bei dir gerade typisch ist',
+      hint: 'Ciclo öffnet jetzt mit „Heute“',
       ready: true
     },
     {
       id: 'newEntry',
       label: 'Neues Eintragen',
-      hint: 'Beschwerden und Stimmung mit einem Tipp auswählen, im Kalender lange auf den Tag drücken',
+      hint: 'Im Kalender lange auf einen Tag drücken',
       ready: true
     }
   ],
