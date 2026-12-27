@@ -24,8 +24,8 @@ js/16-tag-erfassen.js   Neues Eintragen (Schalter in den Einstellungen)
 js/17-kalender-neu.js   Neuer Kalender (Schalter in den Einstellungen)
 js/05-navigation.js     Bottom-Nav + Zurück-Taste
 js/06-import.js         Drip-CSV-Import
-js/07-chart.js          Statistik-View (Reiter Zyklus/Beschwerden/Stimmung)
-js/08-stats-progress.js Stats-View
+js/07-chart.js          Diagramme für den PDF-Bericht
+js/08-stats-progress.js Auswertung (Überblick/Zyklus/Beschwerden/Stimmung)
 js/09-settings.js       Einstellungen
 js/10-app-init.js       App-Init (lädt transitiv alle anderen Module)
 js/11-update.js         PWA-Update-Mechanismus

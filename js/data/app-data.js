@@ -52,7 +52,6 @@ export const APP_DATA = {
   ICONS: {
     NAV_CALENDAR: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="16" y1="2" x2="16" y2="6"></line></svg>',
     NAV_CHART: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 8 10 12 14 16 6 21 11"></polyline><line x1="3" y1="21" x2="21" y2="21"></line></svg>',
-    NAV_STATS: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 3 v9 h9"></path></svg>',
     IMPORT: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M4 21h16"></path></svg>',
     SETTINGS: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg>',
     SEARCH: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"></circle><line x1="16" y1="16" x2="20.5" y2="20.5"></line></svg>',
@@ -325,69 +324,44 @@ export const APP_DATA = {
     }
   ],
 
-  // Zentrale, nach Themenbereich GRUPPIERTE Liste aller Stats-/Chart-Elemente,
-  // die per langem Druck ausgeblendet werden können (siehe hideItem()/
-  // showItem() in 02-state-theme.js). Jede id taucht als data-vis-id im
-  // jeweiligen Karten-Markup auf (08-stats-progress.js, 07-chart.js) UND als
-  // Zeile unter ihrer Gruppen-Überschrift in "Sichtbare Bereiche" (09-
-  // settings.js) — eine Quelle für beide Stellen, damit nichts auseinander-
-  // läuft. Gruppierung rein für die Anzeige in den Einstellungen (sonst wäre
-  // die Liste dort unübersichtlich lang); isItemHidden()/hideItem()/showItem()
-  // arbeiten weiterhin nur mit der flachen id, unabhängig von der Gruppe.
+  // Alle Karten der Auswertung (08-stats-progress.js), gruppiert wie ihre
+  // Unterseiten. Einzige Quelle für zwei Stellen: die data-vis-id im Karten-
+  // Markup (Ausblenden per langem Druck, hideItem() in 02-state-theme.js) und die
+  // Liste zum Wiedereinblenden in den Einstellungen (09-settings.js). Die ids
+  // stehen in gespeicherten Einstellungen (hiddenItems), also nicht umbenennen.
   VISIBILITY_GROUPS: [
+    {
+      id: 'overview',
+      label: 'Überblick',
+      items: [
+        { id: 'stat-nextPeriod', label: 'Nächste Periode' },
+        { id: 'stat-avgCycle', label: 'Durchschnittswerte' },
+        { id: 'chart-patterns', label: 'Dein typischer Zyklus' }
+      ]
+    },
     {
       id: 'cycle',
       label: 'Zyklus',
       items: [
-        { id: 'stat-avgCycle', label: 'Ø Zykluslänge (Stats)' },
-        { id: 'stat-avgPeriod', label: 'Ø Periodendauer (Stats)' },
-        { id: 'stat-regularity', label: 'Regelmäßigkeit (Stats)' },
-        { id: 'stat-lastPeriod', label: 'Letzte Periode (Stats)' },
-        { id: 'stat-nextPeriod', label: 'Nächste Periode (Stats)' },
-        { id: 'stat-fertileWindow', label: 'Fruchtbares Fenster (Stats)' },
-        { id: 'stat-ovulation', label: 'Geschätzter Eisprung (Stats)' }
+        { id: 'chart-periodCycle', label: 'Länge deiner Zyklen' },
+        { id: 'chart-predictionAccuracy', label: 'Treffer der Vorhersage' },
+        { id: 'stat-fertileWindow', label: 'Fruchtbares Fenster' }
       ]
     },
     {
-      id: 'symptoms',
+      id: 'complaints',
       label: 'Beschwerden',
       items: [
-        { id: 'stat-painTotal', label: 'Schmerz-Einträge insgesamt (Stats)' },
-        { id: 'stat-painIntensity', label: 'Ø Schmerzintensität (Stats)' },
-        { id: 'stat-topSymptoms', label: 'Häufigste Symptome (Stats)' },
-        { id: 'stat-topMoods', label: 'Häufigste Stimmungen (Stats)' },
-        { id: 'stat-patternInsight', label: 'Erkannte Muster (Stats)' }
+        { id: 'chart-painTrend', label: 'Schmerzen pro Zyklus' },
+        { id: 'chart-timeOfDayHeatmap', label: 'Beschwerden nach Tageszeit' },
+        { id: 'chart-correlations', label: 'Tritt oft zusammen auf' }
       ]
     },
     {
-      id: 'chartCycle',
-      label: 'Statistik · Zyklus',
+      id: 'mood',
+      label: 'Stimmung',
       items: [
-        { id: 'chart-periodCycle', label: 'Periode & Zyklus' },
-        { id: 'chart-cycleCompare', label: 'Zyklen im Vergleich' },
-        { id: 'chart-predictionAccuracy', label: 'Vorhersage-Treffer' }
-      ]
-    },
-    {
-      id: 'chartComplaints',
-      label: 'Statistik · Beschwerden',
-      items: [
-        { id: 'chart-patterns', label: 'Wiederkehrende Beschwerden' },
-        { id: 'chart-phaseHeatmap', label: 'Beschwerden nach Zyklusabschnitt' },
-        { id: 'chart-correlations', label: 'Zusammenhänge' },
-        { id: 'chart-hourlyTotals', label: 'Tagesverlauf' },
-        { id: 'chart-timeOfDayHeatmap', label: 'Was tritt wann auf?' },
-        { id: 'chart-painPhase', label: 'Schmerzen nach Zyklusphase' },
-        { id: 'chart-painTimeOfDay', label: 'Schmerzen nach Tageszeit' },
-        { id: 'chart-symptomsByPhase', label: 'Symptome nach Zyklusphase' }
-      ]
-    },
-    {
-      id: 'chartMood',
-      label: 'Statistik · Stimmung',
-      items: [
-        { id: 'chart-moodBalance', label: 'Stimmungsbilanz' },
-        { id: 'chart-moodsByPhase', label: 'Stimmung nach Zyklusphase' }
+        { id: 'chart-moodBalance', label: 'Stimmung im Zyklus' }
       ]
     }
   ]
