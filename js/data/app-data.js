@@ -39,6 +39,8 @@ export const APP_DATA = {
   CYCLE_DEFAULTS: {
     AVERAGE_CYCLE_LENGTH: 28,   // Tage zwischen zwei Periodenstarts
     AVERAGE_PERIOD_LENGTH: 5,   // Tage Regelblutung
+    CYCLE_LENGTH_MIN: 20,       // Zyklen von MIN bis MAX Tagen zählen in
+    CYCLE_LENGTH_MAX: 45,       // Statistik und Vorhersage immer mit
     LUTEAL_PHASE_LENGTH: 14,    // Tage zwischen Eisprung und nächster Periode
     PREDICTION_HORIZON_MONTHS: 3, // So weit im Voraus werden Perioden vorhergesagt
     MAX_SELECTION_RANGE_DAYS: 12 // Max. Abstand für Drag/Klick-Bereichsauswahl

@@ -296,6 +296,18 @@ export function detectOutlierMask(values, absoluteThreshold){
   });
 }
 
+/** Welche Zykluslängen zählen nicht mit (vermutliche Erfassungslücken)? Zyklen
+    von CYCLE_LENGTH_MIN bis CYCLE_LENGTH_MAX Tagen zählen immer. Ohne diese
+    Regel würde der Streuungstest bei sehr regelmäßigen Zyklen schon Abweichungen
+    von wenigen Tagen aussortieren. Einzige Stelle für diese Entscheidung, damit
+    Durchschnitt, Vorhersage und Auswertung dieselben Zyklen zählen.
+    @param {number[]} lengths @returns {boolean[]} */
+export function detectCycleOutliers(lengths){
+  const { CYCLE_LENGTH_MIN, CYCLE_LENGTH_MAX } = APP_DATA.CYCLE_DEFAULTS;
+  return detectOutlierMask(lengths, 90)
+    .map((isOutlier, i) => isOutlier && (lengths[i] < CYCLE_LENGTH_MIN || lengths[i] > CYCLE_LENGTH_MAX));
+}
+
 /** Wie average(), aber neuere Werte zählen stärker als ältere — Werte werden in
     chronologischer Reihenfolge (älteste zuerst) erwartet. Exponentieller Zerfall:
     der neueste Wert hat Gewicht 1, jeder Schritt zurück wird mit `decay` multipliziert
@@ -354,7 +366,7 @@ export function computeCycleStats(periods, today){
   // Sicherheitsnetz: sollten (extrem unwahrscheinlich) ALLE Werte als Ausreißer
   // markiert werden, auf die Rohdaten zurückfallen statt mit einer leeren
   // Liste dazustehen.
-  const cycleOutlierMask = detectOutlierMask(cycleLengths, 90);
+  const cycleOutlierMask = detectCycleOutliers(cycleLengths);
   const nonOutlierCycleLengths = cycleLengths.filter((_, i) => !cycleOutlierMask[i]);
   const cleanedCycleLengths = nonOutlierCycleLengths.length ? nonOutlierCycleLengths : cycleLengths;
   const excludedCycleCount = cycleLengths.length - nonOutlierCycleLengths.length;
@@ -780,7 +792,7 @@ export function quantile(numbers, q){
     (gleiche Logik wie computeCycleStats()). */
 export function computeCycleRows(periods, today){
   const { periodLengths, cycleLengths } = computeChartData(periods);
-  const outlierMask = detectOutlierMask(cycleLengths.map(c => c.length), 90);
+  const outlierMask = detectCycleOutliers(cycleLengths.map(c => c.length));
   const rows = periodLengths.map((p, i) => {
     const cycle = cycleLengths[i] || null;
     return {
@@ -806,7 +818,7 @@ export function computePredictionAccuracy(periods, minPrior){
   const items = [];
   for (let i = need; i < cycleLengths.length; i++){
     const prior = cycleLengths.slice(0, i).map(c => c.length);
-    const mask = detectOutlierMask(prior, 90);
+    const mask = detectCycleOutliers(prior);
     const clean = prior.filter((_, k) => !mask[k]);
     const predicted = Math.round(weightedAverage(clean.length ? clean : prior));
     const actual = cycleLengths[i].length;
@@ -983,7 +995,7 @@ export function computeTodayOutlook(periods, today){
   for (let i = 0; i < sorted.length - 1; i++){
     lengths.push(daysBetween(parseISODate(sorted[i].start), parseISODate(sorted[i + 1].start)));
   }
-  const outliers = detectOutlierMask(lengths, 90);
+  const outliers = detectCycleOutliers(lengths);
   const recent = lengths.filter((_, i) => !outliers[i]).slice(-RANGE_CYCLE_COUNT);
   if (recent.length >= 2){
     rangeFrom = addDays(lastStart, Math.min(...recent));
@@ -1099,7 +1111,7 @@ export function computeCorrelations(entries, limit){
 export function computeTypicalCycle(periods, entries, length){
   const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
   const front = Math.ceil(length / 2);
-  const outliers = detectOutlierMask(computeChartData(sorted).cycleLengths.map(c => c.length), 90);
+  const outliers = detectCycleOutliers(computeChartData(sorted).cycleLengths.map(c => c.length));
   const medianPeriod = median(sorted.map(p => daysBetween(parseISODate(p.start), parseISODate(p.end)) + 1)) || 0;
 
   const activeCycles = new Set();

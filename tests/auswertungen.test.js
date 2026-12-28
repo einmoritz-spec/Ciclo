@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   addDays, parseISODate, formatISODate,
-  quantile, computeCycleRows, computePredictionAccuracy, flattenDayEntries,
+  quantile, computeCycleRows, computeCycleStats, detectOutlierMask, detectCycleOutliers, computePredictionAccuracy, flattenDayEntries,
   cyclePositionForDate, computeRecurringPatterns, computeCorrelations,
   computeTypicalCycle, computePainPerCycle, computeDayparts, computeMoodSections
 } from '../js/03-utils.js';
@@ -40,6 +40,33 @@ describe('computeCycleRows', () => {
     const rows = computeCycleRows(ps, parseISODate('2026-10-10'));
     expect(rows[1].isOutlier).toBe(true);
     expect(rows[2].isOutlier).toBe(false);
+  });
+});
+
+describe('detectCycleOutliers', () => {
+  // Sehr regelmäßige Zyklen: der reine Streuungstest würde hier schon 28 und 40 aussortieren.
+  const regular = [31, 31, 32, 31, 32, 31, 32];
+
+  it('zählt alle Zyklen von 20 bis 45 Tagen mit', () => {
+    [20, 28, 40, 45].forEach(n => {
+      expect(detectOutlierMask([...regular, n], 90).at(-1)).toBe(true);
+      expect(detectCycleOutliers([...regular, n])).toEqual([...regular, n].map(() => false));
+    });
+  });
+
+  it('sortiert außerhalb davon weiterhin auffällige Werte aus', () => {
+    [10, 19, 46, 62, 190].forEach(n => {
+      expect(detectCycleOutliers([...regular, n]).at(-1)).toBe(true);
+    });
+  });
+
+  it('wirkt in Zyklusliste und Durchschnitt', () => {
+    let start = '2026-01-01';
+    const ps = [period(start, iso(start, 4))];
+    [...regular, 28, 40].forEach(n => { start = iso(start, n); ps.push(period(start, iso(start, 4))); });
+    const today = parseISODate(iso(start, 2));
+    expect(computeCycleRows(ps, today).some(r => r.isOutlier)).toBe(false);
+    expect(computeCycleStats(ps, today).excludedCycleCount).toBe(0);
   });
 });
 
