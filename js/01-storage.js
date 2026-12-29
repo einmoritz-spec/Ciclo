@@ -114,7 +114,7 @@ function nowStamp(){
 function normalizeDayLogs(dayLogs){
   const normalizeTagged = (list) => (list || []).map(item => {
     if (typeof item === 'string') return { id: generateEntryId('t'), catalogId: item, loggedAt: null };
-    if (item.catalogId !== undefined) return { id: item.id || generateEntryId('t'), catalogId: item.catalogId, loggedAt: item.loggedAt ?? null };
+    if (item.catalogId !== undefined) return { id: item.id || generateEntryId('t'), catalogId: item.catalogId, timeOfDay: item.timeOfDay ?? null, loggedAt: item.loggedAt ?? null };
     // Zwischenversion ohne Mehrfach-Erfassung: `id` war gleichzeitig die
     // Katalog-Referenz (max. ein Vorkommen pro Tag) — als eigenständiges
     // Vorkommen mit frischer eindeutiger id übernehmen.
@@ -363,12 +363,24 @@ export function updateMoodOccurrenceTime(iso, entryId, hhmm){
   });
 }
 
+/** Tageszeit und Uhrzeit eines Symptoms oder einer Stimmung genau setzen
+    (langes Drücken im neuen Eintragen). loggedAt null = Uhrzeit unbekannt.
+    @param {string} iso @param {'symptoms'|'moods'} field @param {string} entryId
+    @param {{timeOfDay: import('./types.js').PainTimeOfDay|null, loggedAt: string|null}} when
+    @returns {DayLog[]} */
+export function setTaggedWhen(iso, field, entryId, { timeOfDay, loggedAt }){
+  return upsertDayEntry(iso, entry => {
+    const item = entry[field].find(o => o.id === entryId);
+    if (item) Object.assign(item, { timeOfDay, loggedAt });
+  });
+}
+
 /** Baut einen ISO-Zeitstempel aus einem Kalendertag (iso) + einer manuell
     gewählten Uhrzeit (hhmm, 'HH:MM') — für rückwirkend erfasste/korrigierte
     Einträge (siehe addPainEntry()/updatePainEntry() oben und
     updateSymptomTime()/updateMoodTime() unten). Nutzt denselben Kalendertag
     wie der Eintrag, nur die Uhrzeit wird übernommen. */
-function stampFromDateAndTime(iso, hhmm){
+export function stampFromDateAndTime(iso, hhmm){
   const [h, m] = (hhmm || '00:00').split(':').map(Number);
   const d = parseISODate(iso);
   d.setHours(h || 0, m || 0, 0, 0);
@@ -380,12 +392,13 @@ function stampFromDateAndTime(iso, hhmm){
     Ansicht für einen bereits angelegten Eintrag (langer Druck darauf, siehe
     openDayDetailSheet() in 04-calendar.js), im Unterschied zu addPainEntry()
     für einen komplett neuen Eintrag. `time` ('HH:MM') ist optional; ohne
-    Angabe bleibt die bisherige Uhrzeit unverändert.
+    Angabe bleibt die bisherige Uhrzeit unverändert. `loggedAt` (auch null =
+    Uhrzeit unbekannt) hat Vorrang vor `time`.
     @param {string} iso
     @param {string} entryId
-    @param {{category: string|null, intensity: number|null, timeOfDay: import('./types.js').PainTimeOfDay|null, note?: string|null, time?: string}} updates
+    @param {{category: string|null, intensity: number|null, timeOfDay: import('./types.js').PainTimeOfDay|null, note?: string|null, time?: string, loggedAt?: string|null}} updates
     @returns {DayLog[]} */
-export function updatePainEntry(iso, entryId, { category, intensity, timeOfDay, note, time }){
+export function updatePainEntry(iso, entryId, { category, intensity, timeOfDay, note, time, loggedAt }){
   return upsertDayEntry(iso, entry => {
     const item = entry.pain.find(p => p.id === entryId);
     if (!item) return;
@@ -393,7 +406,8 @@ export function updatePainEntry(iso, entryId, { category, intensity, timeOfDay, 
     item.intensity = intensity ?? null;
     item.timeOfDay = timeOfDay || null;
     item.note = note ? note.trim() : null;
-    if (time) item.loggedAt = stampFromDateAndTime(iso, time);
+    if (loggedAt !== undefined) item.loggedAt = loggedAt;
+    else if (time) item.loggedAt = stampFromDateAndTime(iso, time);
   });
 }
 

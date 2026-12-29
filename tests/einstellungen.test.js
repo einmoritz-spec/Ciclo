@@ -41,6 +41,15 @@ describe('Einstellungen', () => {
     expect($('.visibility-toast')).toBeNull();
   });
 
+  it('blendet „Umfang“ aus, solange er nichts bewirkt', () => {
+    const input = $('[data-new-view="newEntry"]');
+    expect($('[data-settings-page="entry"]').hidden).toBe(false);
+    input.click();
+    expect($('[data-settings-page="entry"]').hidden).toBe(true);
+    input.click();
+    expect($('[data-settings-page="entry"]').hidden).toBe(false);
+  });
+
   it('führt zur Sicherung und zum Drip-Import', () => {
     $('[data-settings-page="backup"]').click();
     expect($('#exportBtn')).not.toBeNull();

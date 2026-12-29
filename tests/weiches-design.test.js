@@ -96,6 +96,8 @@ describe('Farben im weichen Design', () => {
       const t = softAccentTones(hex, mode);
       expect(Object.values(t).join()).not.toMatch(/NaN|undefined/);
       expect(contrastRatio(t['--accent-ink'], inkBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t['--num-1'], t['--on-num'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t['--num-2'], t['--on-num'])).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(t['--accent'], t['--on-hot'])).toBeGreaterThanOrEqual(2.9);
       expect(contrastRatio(t['--accent'], SOFT_BG[mode])).toBeGreaterThanOrEqual(1.5);
     }

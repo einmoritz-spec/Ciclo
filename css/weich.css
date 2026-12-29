@@ -56,6 +56,9 @@
   --hot:linear-gradient(180deg,var(--hot-1) 0%,var(--hot-2) 100%);
   --hot-key:inset 0 1px 1px rgba(255,255,255,.42), inset 0 -2px 5px rgba(var(--hot-deep),.24);
   --hot-press:inset 3px 4px 9px rgba(var(--hot-deep),.55), inset -2px -2px 5px rgba(var(--hot-glint),.30);
+  /* Flächen, auf denen kleine Zahlen stehen: dunkler, damit sie lesbar bleiben */
+  --num-1:#D04512; --num-2:#B83A0C; --on-num:#fff;
+  --num:linear-gradient(160deg,var(--num-1),var(--num-2));
   --liquid:linear-gradient(180deg,var(--liq-1) 0%,var(--liq-2) 45%,var(--liq-3) 100%);
   --shine:linear-gradient(180deg,rgba(255,255,255,.34) 0%,transparent 55%);
   --liquid-x:var(--shine), linear-gradient(90deg,var(--liq-1) 0%,var(--liq-3) 100%);
@@ -169,6 +172,9 @@
   .header-icon-btn, .back-btn, .app-logo-btn{ flex:none; width:44px; height:44px; border-radius:50%; opacity:1; justify-content:center; }
   .header-icon-btn svg{ width:20px; height:20px; }
   .app-logo-img{ height:25px; }
+  /* Die hellen Flügel brauchen auf hellem Grund eine Kontur */
+  &[data-theme="light"] .app-logo-img{ height:28px; filter:brightness(.86) contrast(1.25) drop-shadow(0 0 .7px #39401f) drop-shadow(0 0 .7px #39401f); }
+  .calendar-start-hint{ background:var(--face); box-shadow:var(--raise); border-radius:22px; }
 
   .bottom-nav{
     position:relative; z-index:4; gap:4px; margin:10px 16px calc(12px + var(--safe-bottom)); padding:6px; border:none; border-radius:999px;
@@ -241,7 +247,7 @@
   .st-swatch{ border-radius:999px; }
 
   .st-hits span, .st-dayparts-cell{ border-radius:13px; background:var(--dip); box-shadow:var(--press-sm); font-weight:650; }
-  .st-hits .is-hit{ background:var(--hot); box-shadow:var(--hot-key); color:var(--on-hot); }
+  .st-hits .is-hit{ background:var(--num); box-shadow:var(--hot-key); color:var(--on-num); }
   .st-columns i, .st-mood i{ background-image:linear-gradient(90deg,rgba(255,255,255,.26),transparent 60%); }
   .st-columns i{ max-width:26px; border-radius:9px; }
   .st-mood i{ width:100%; max-width:34px; margin-inline:auto; border-radius:9px; }
@@ -249,7 +255,7 @@
 
   .pc-track{ border-radius:999px; background:var(--dip); overflow:hidden; }
   .pc-track::after{ content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:var(--press-sm); pointer-events:none; }
-  .pc-period{ border-radius:999px; background:var(--liquid-x); color:var(--on-hot); position:relative; }
+  .pc-period{ border-radius:999px; background:var(--num); color:var(--on-num); position:relative; }
   .pc-rest{ background:var(--calm-1); margin-left:-11px; padding-left:11px; box-sizing:content-box; border-radius:0 999px 999px 0; }
   .pc-rest--clipped{ background:repeating-linear-gradient(90deg,var(--calm-1) 0 10px,transparent 10px 13px); }
   .pc-predicted{ border:none; opacity:.4; background:repeating-linear-gradient(90deg,var(--accent-ink) 0 3px,transparent 3px 8px) center / 100% 2px no-repeat; }
@@ -266,7 +272,7 @@
 
   /* Periodentage als Scheiben, wie die Trainingstage in der Trainingsapp */
   .day-cell.is-today{ font-weight:700; color:var(--accent-ink); box-shadow:inset 0 0 0 1.5px var(--accent); }
-  .day-cell.has-period{ background:var(--shine), linear-gradient(160deg,var(--liq-1),var(--liq-3)); color:var(--on-hot); font-weight:650; box-shadow:var(--raise-sm); }
+  .day-cell.has-period{ background:var(--num); color:var(--on-num); font-weight:650; box-shadow:var(--raise-sm), var(--hot-key); }
   .day-cell.has-period.is-today{ box-shadow:0 0 0 3px var(--bg), 0 0 0 4.5px var(--accent); }
   .day-cell.is-selecting{ background:var(--dip); color:var(--accent-ink); box-shadow:var(--press-sm), inset 0 0 0 1.5px var(--accent); }
   .day-cell.has-period .day-markers{ bottom:-3px; padding:2px; border-radius:999px; background:var(--bg); }
@@ -301,6 +307,8 @@
   }
   &[data-theme="dark"] :is(.pick[aria-pressed="true"], .strength.is-filled, .search-item-chip.is-active){ background:var(--kind); color:#17181B; }
   .entry-section[data-card="period"] .pick[aria-pressed="true"]{ background:var(--hot); box-shadow:var(--hot-press); color:var(--on-hot); }
+  .entry-section[data-card="period"] .pick[data-key="period:no"][aria-pressed="true"]{ background:var(--dip); box-shadow:var(--press-sm); color:var(--text); }
+  .when-row .chip-add-input{ min-height:44px; }
   .chip.is-selected{ background:var(--color-pain); color:var(--bg); box-shadow:inset 2px 3px 6px rgba(0,0,0,.30); }
   .chip.is-tracked{ background:var(--dip); box-shadow:var(--press-sm), inset 0 0 0 1.5px var(--accent); color:var(--accent-ink); }
   .chip-count-badge{ background:var(--hot); box-shadow:var(--hot-key), 2px 3px 7px var(--dark); color:var(--on-hot); }
@@ -328,6 +336,7 @@
   .settings-card{ padding:20px 18px; margin-bottom:20px; }
   .settings-list{ padding:4px 18px; }
   .settings-list > * + *{ border:none; background:var(--groove); }
+  .settings-list > [hidden]:first-child + *{ background:none; }
   .settings-row, .switch-row{ min-height:54px; }
   .settings-row:active .settings-row-text{ opacity:.55; }
   .settings-row-text, .switch-row-text{ font-weight:600; }
@@ -357,6 +366,7 @@
   .search-item-group-label{ margin:0 4px 10px; font-size:13px; font-weight:600; letter-spacing:0; text-transform:none; }
   .search-item-chips{ gap:11px; }
   .search-item-chip{ min-height:40px; }
+  .search-items-toggle{ font-weight:600; }
   .search-item-count{ background:var(--tint); font-weight:600; }
   .search-summary{ padding:20px 18px; margin:10px 0 24px; }
   .search-summary-stats b{ font-weight:700; letter-spacing:-.03em; }
@@ -365,7 +375,7 @@
   .search-day{ padding:14px 16px; }
   .search-day + .search-day{ border:none; background:var(--groove); }
   .search-day-date{ border-radius:14px; background:var(--dip); box-shadow:var(--press-sm); }
-  .search-day.is-period .search-day-date{ background:var(--hot); box-shadow:var(--hot-key); color:var(--on-hot); }
+  .search-day.is-period .search-day-date{ background:var(--num); box-shadow:var(--hot-key); color:var(--on-num); }
   .search-day.is-period .search-day-date span{ opacity:.9; }
   .search-more{ min-height:46px; padding:0 24px; color:var(--accent-ink); }
 

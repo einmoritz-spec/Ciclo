@@ -1,4 +1,4 @@
-import { State, isItemHidden, moodCatalog, symptomCatalog, wireVisibilityLongPress } from './02-state-theme.js';
+import { State, isItemHidden, isNewViewOn, moodCatalog, symptomCatalog, wireVisibilityLongPress } from './02-state-theme.js';
 import {
   addDays, average, computeCorrelations, computeCycleRows, computeCycleStats, computeDayparts, computeMoodSections,
   computePainPerCycle, computePredictionAccuracy, computeTypicalCycle, daysBetween, escapeAttr, flattenDayEntries,
@@ -233,7 +233,8 @@ function typicalCycleCardHTML(stats, entries){
 }
 
 function overviewTabHTML(data){
-  return nextPeriodCardHTML(data.stats, data.range)
+  // Mit der Startseite „Heute“ steht dieselbe Karte schon dort.
+  return (isNewViewOn('newHome') ? '' : nextPeriodCardHTML(data.stats, data.range))
     + keyFiguresHTML(data.stats, data.range)
     + typicalCycleCardHTML(data.stats, data.entries);
 }
@@ -303,10 +304,14 @@ function predictionCardHTML({ rows }){
 }
 
 function fertileCardHTML(stats){
-  return cardHTML('stat-fertileWindow', 'Fruchtbares Fenster', '', `
+  // Ist das Fenster in diesem Zyklus vorbei, zählt das nächste.
+  const past = stats.hasPrediction && daysBetween(State.today, stats.fertileEnd) < 0;
+  const shift = past ? daysBetween(stats.lastPeriodStart, stats.nextPeriodStart) : 0;
+  const day = date => fmtDateReadable(addDays(date, shift));
+  return cardHTML('stat-fertileWindow', past ? 'Nächstes fruchtbares Fenster' : 'Fruchtbares Fenster', '', `
     <div class="st-list">
-      <div><span>Fruchtbare Tage</span><b>${fmtDateReadable(stats.fertileStart)} bis ${fmtDateReadable(stats.fertileEnd)}</b></div>
-      <div><span>Eisprung</span><b>${fmtDateReadable(stats.ovulationDate)}</b></div>
+      <div><span>Fruchtbare Tage</span><b>${day(stats.fertileStart)} bis ${day(stats.fertileEnd)}</b></div>
+      <div><span>Eisprung</span><b>${day(stats.ovulationDate)}</b></div>
     </div>
     <p class="st-sub">Geschätzt aus deiner Zykluslänge, nicht zur Verhütung geeignet.</p>
   `);

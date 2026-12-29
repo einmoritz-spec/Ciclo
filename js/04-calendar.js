@@ -25,7 +25,7 @@ import { APP_DATA } from './data/app-data.js';
    4. Klick auf einen Tag OHNE bestehende Periode, aber innerhalb von 12 Tagen
       NACH dem Start einer bereits gespeicherten Periode -> verlängert diese
       bestehende Periode bis zum geklickten Tag (findExtendablePeriod()), statt
-      eine neue anzulegen — so lässt sich eine zu kurz erfasste Periode
+      eine neue anzulegen, und meldet das mit „Rückgängig“ — so lässt sich eine zu kurz erfasste Periode
       nachträglich korrigieren, ohne sie erst löschen zu müssen
    5. Klick auf den LETZTEN Tag einer mehrtägigen Periode -> entfernt nur diesen
       einen Tag (Enddatum einen Tag zurück), statt den ganzen Eintrag zu löschen
@@ -141,10 +141,10 @@ function dayMarkersHTML(iso){
   if (hasPain){
     markerClass = 'day-marker--pain';
     baseStyle = painMarkerStyle(entry);
-    secondaryVar = hasSymptom ? '--color-symptom' : (hasMood ? '--color-text-heading' : null);
+    secondaryVar = hasSymptom ? '--color-symptom' : (hasMood ? '--color-mood' : null);
   } else if (hasSymptom){
     markerClass = 'day-marker--symptom';
-    secondaryVar = hasMood ? '--color-text-heading' : null;
+    secondaryVar = hasMood ? '--color-mood' : null;
   } else {
     markerClass = 'day-marker--mood';
   }
@@ -235,7 +235,12 @@ function handleDayClick(iso){
       if (extendable){
         // Tag liegt innerhalb von 12 Tagen nach dem Start einer bestehenden
         // Periode -> diese verlängern statt eine neue Auswahl zu beginnen.
-        State.periods = updatePeriodEntry(extendable.id, { end: iso });
+        const { id, end } = extendable;
+        State.periods = updatePeriodEntry(id, { end: iso });
+        showToast(`Periode bis ${clickedDate.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} verlängert`, {
+          label: 'Rückgängig',
+          onConfirm: () => { State.periods = updatePeriodEntry(id, { end }); refreshAfterPeriodChange(); }
+        });
       } else {
         State.calendar.selection.start = iso;
       }
@@ -260,6 +265,18 @@ function handleDayClick(iso){
 function refreshAfterPeriodChange(){
   predictedDaysMap = computePredictedDaysMap();
   refreshDayCells();
+  renderStartHint();
+}
+
+/** Solange noch keine Periode eingetragen ist, erklärt eine Karte über der
+    Leiste unten, wie das geht. */
+function renderStartHint(){
+  const el = document.getElementById('calendarStartHint');
+  if (!el) return;
+  el.hidden = State.periods.length > 0;
+  el.innerHTML = State.calendar.selection.start
+    ? '<b>Bis wann ging sie?</b><span>Tippe auf den letzten Tag.</span>'
+    : '<b>Wann war deine letzte Periode?</b><span>Tippe im Kalender auf den ersten Tag.</span>';
 }
 
 /** Eine mehrtägige Periode wird erst nach einem zweiten Tipp gelöscht: ein
@@ -882,6 +899,7 @@ export function renderCalendarView(){
       <div class="calendar-months" id="calendarMonths"></div>
       <div class="calendar-sentinel-bottom" id="calendarSentinelBottom"></div>
     </div>
+    <div class="calendar-start-hint" id="calendarStartHint" role="status" hidden></div>
     ${bottomNavHTML('calendar')}
   `;
   document.getElementById('appTitleBtn').onclick = () => goCalendarHome();
@@ -893,6 +911,7 @@ export function renderCalendarView(){
   // gewechselt, ohne die Perioden-Auswahl abzuschließen) im frischen HTML
   // fälschlich weiter als "is-selecting" anzeigen.
   State.calendar.selection.start = null;
+  renderStartHint();
 
   // Vorhersage-Fenster einmal pro Render bestimmen (ändert sich nur, wenn sich
   // State.periods ändert, siehe handleDayClick()) — monthBlockHTML() liest es

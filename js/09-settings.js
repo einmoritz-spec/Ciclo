@@ -282,7 +282,11 @@ function schemePageHTML(){
 function visibilityPageHTML(){
   return `
     <p class="settings-intro">Hier blendest du Karten ein und aus. In der Auswertung geht das Ausblenden auch mit langem Drücken auf eine Karte.</p>
-    ${APP_DATA.VISIBILITY_GROUPS.map(group => `
+    ${APP_DATA.VISIBILITY_GROUPS.map(group => ({
+      ...group,
+      // Mit „Heute“ steht die nächste Periode dort und nicht in der Auswertung.
+      items: group.items.filter(i => i.id !== 'stat-nextPeriod' || !isNewViewOn('newHome'))
+    })).map(group => `
       <h2 class="settings-group-title">${group.label}</h2>
       <div class="settings-card settings-list">
         ${group.items.map(i => switchRowHTML(i.label, 'data-vis-id', i.id, !isItemHidden(i.id))).join('')}
@@ -348,6 +352,12 @@ const SETTINGS_PAGES = {
 };
 
 /* ---------- Übersicht ---------- */
+
+/** Der Umfang gilt nur für das bisherige Eintragen. */
+function syncEntryRow(){
+  const row = /** @type {HTMLElement|null} */ (document.querySelector('[data-settings-page="entry"]'));
+  if (row) row.hidden = isNewViewOn('newEntry');
+}
 
 /** Zeile, die weiterführt, mit dem aktuellen Wert rechts. */
 function linkRowHTML(label, attr, value = ''){
@@ -624,6 +634,7 @@ function handleGenerateReport(){
 /** Verdrahtet die gerade gezeigte Seite. Jede Seite enthält nur einen Teil der
     Elemente, deshalb läuft alles über querySelectorAll bzw. onClick(). */
 function wireSettingsView(){
+  syncEntryRow();
   const onClick = (id, handler) => {
     const el = document.getElementById(id);
     if (el) el.onclick = handler;
@@ -659,6 +670,7 @@ function wireSettingsView(){
   document.querySelectorAll('.switch-input[data-new-view]').forEach(input => {
     input.onchange = () => {
       setNewView(input.dataset.newView, input.checked);
+      syncEntryRow();
       const view = APP_DATA.NEW_VIEWS.find(v => v.id === input.dataset.newView);
       if (input.checked && view) showToast(view.hint);
     };

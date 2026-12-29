@@ -137,13 +137,94 @@ describe('Ansichten', () => {
     const id = log(D(20)).pain[0].id;
     expect(log(D(20)).pain[0].intensity).toBe(null);
     pick(`str:${id}:7`).click();
-    pick(`tod:${id}:evening`).click();
+    pick(`tod:pain:${id}:evening`).click();
     expect(log(D(20)).pain[0]).toMatchObject({ category: 'kopf', intensity: 7, timeOfDay: 'evening' });
     pick('pain:kopf').click();
     expect(log(D(20))).toBe(undefined);
     toastBtn().click();
     expect(log(D(20)).pain[0]).toMatchObject({ category: 'kopf', intensity: 7, timeOfDay: 'evening' });
     expect(pick('pain:kopf').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  /** Hält einen Chip lange gedrückt und lässt los (der click danach gehört dazu). */
+  function hold(key){
+    vi.useFakeTimers();
+    pick(key).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    vi.advanceTimersByTime(600);
+    vi.useRealTimers();
+    document.getElementById('entrySheet').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  }
+  const setTime = (input, value) => { input.value = value; input.dispatchEvent(new Event('change', { bubbles: true })); };
+  const whens = () => Array.from(document.querySelectorAll('#entrySheet [data-when]'));
+
+  it('neues Eintragen: langes Drücken wählt aus und öffnet Uhrzeit und Tageszeit', () => {
+    setup({ newEntry: true });
+    openDayEntry(D(20));
+    hold('symptom:muedigkeit');
+    const id = log(D(20)).symptoms[0].id;
+    expect(whens()).toHaveLength(1);
+    setTime(whens()[0], '19:30');
+    expect(new Date(log(D(20)).symptoms[0].loggedAt).getHours()).toBe(19);
+    expect(formatISODate(new Date(log(D(20)).symptoms[0].loggedAt))).toBe(D(20));
+    expect(pick(`tod:symptom:${id}:evening`).getAttribute('aria-pressed')).toBe('true');
+    // Eine andere Tageszeit ersetzt die Uhrzeit, die dann nicht mehr stimmt.
+    pick(`tod:symptom:${id}:morning`).click();
+    expect(log(D(20)).symptoms[0]).toMatchObject({ timeOfDay: 'morning', loggedAt: null });
+    expect(whens()[0].value).toBe('');
+    // Nochmal lange drücken nimmt nichts weg.
+    hold('symptom:muedigkeit');
+    expect(log(D(20)).symptoms).toHaveLength(1);
+    pick('symptom:muedigkeit').click();
+    expect(log(D(20))).toBe(undefined);
+    toastBtn().click();
+    expect(log(D(20)).symptoms[0].timeOfDay).toBe('morning');
+  });
+
+  it('neues Eintragen: noch einmal am selben Tag, einzeln entfernen', () => {
+    setup({ newEntry: true });
+    openDayEntry(D(20));
+    hold('pain:kopf');
+    pick('again:pain').click();
+    expect(log(D(20)).pain).toHaveLength(2);
+    setTime(whens()[1], '08:15');
+    const [first, second] = log(D(20)).pain;
+    pick(`str:${second.id}:6`).click();
+    pick(`drop:pain:${first.id}`).click();
+    expect(log(D(20)).pain).toMatchObject([{ id: second.id, intensity: 6, loggedAt: second.loggedAt }]);
+    expect(second.loggedAt).toBeTruthy();
+    pick('close:pain').click();
+    expect(whens()).toHaveLength(0);
+  });
+
+  it('neues Eintragen: die automatische Uhrzeit markiert die Tageszeit', () => {
+    setup({ newEntry: true });
+    openDayEntry(day(0));
+    hold('mood:reizbar');
+    expect(whens()[0].value).toMatch(/^\d\d:\d\d$/);
+    expect(document.querySelectorAll('#entrySheet [data-key^="tod:mood"][aria-pressed="true"]')).toHaveLength(1);
+  });
+
+  it('Kalender: Verlängern lässt sich zurücknehmen', () => {
+    setup();
+    cell(D(18)).click();
+    expect(loadPeriods()[0].end).toBe(D(18));
+    toastBtn().click();
+    expect(loadPeriods()[0].end).toBe(D(11));
+    expect(cell(D(15)).className).not.toContain('has-period');
+  });
+
+  it('Kalender: ohne Periode erklärt ein Hinweis, wie man anfängt', () => {
+    setup();
+    const hint = () => document.getElementById('calendarStartHint');
+    expect(hint().hidden).toBe(true);
+    localStorage.clear();
+    State.periods = [];
+    renderCalendarView();
+    expect(hint().hidden).toBe(false);
+    cell(D(7)).click();
+    expect(hint().textContent).toContain('letzten Tag');
+    cell(D(11)).click();
+    expect(hint().hidden).toBe(true);
   });
 
   it('neues Eintragen: mehrfach Erfasstes geht nicht still verloren', () => {

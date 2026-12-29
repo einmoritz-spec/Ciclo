@@ -1177,7 +1177,7 @@ export function computePainPerCycle(periods, dayLogsArray){
 /** Tageszeit (Index in APP_DATA.PAIN_TIME_OF_DAY: morgens 5–10, mittags 11–16,
     abends 17–21 Uhr, sonst nachts). Eine ausdrücklich gewählte Tageszeit geht
     der Uhrzeit vor. null, wenn beides fehlt. */
-function daypartIndex(entry){
+export function daypartIndex(entry){
   if (entry.timeOfDay){
     const i = APP_DATA.PAIN_TIME_OF_DAY.findIndex(t => t.id === entry.timeOfDay);
     if (i !== -1) return i;
@@ -1279,14 +1279,15 @@ export function normalizeSearchText(str){
     'pain:kopf'), detail sind Zusatzinfos (Intensität, Tageszeit, Notiz). */
 export function buildSearchOccurrences(dayLogsArray, symptomCatalogList, moodCatalogList){
   const out = [];
+  const todLabel = entry => (APP_DATA.PAIN_TIME_OF_DAY.find(t => t.id === entry.timeOfDay) || { label: '' }).label;
   dayLogsArray.forEach(day => {
     (day.pain || []).forEach(p => {
       const cat = APP_DATA.PAIN_CATEGORIES.find(c => c.id === p.category);
-      const tod = APP_DATA.PAIN_TIME_OF_DAY.find(t => t.id === p.timeOfDay);
+      const tod = todLabel(p);
       const detail = [];
       if (p.note) detail.push(p.note);
       if (p.intensity != null) detail.push(`${p.intensity}/10`);
-      if (tod) detail.push(tod.label);
+      if (tod) detail.push(tod);
       out.push({
         iso: day.date, kind: 'pain', key: 'pain:' + (p.category || '_generic'),
         label: cat ? cat.label : 'Schmerzen', detail: detail.join(' · '),
@@ -1295,11 +1296,11 @@ export function buildSearchOccurrences(dayLogsArray, symptomCatalogList, moodCat
     });
     (day.symptoms || []).forEach(s => {
       const item = symptomCatalogList.find(c => c.id === s.catalogId);
-      out.push({ iso: day.date, kind: 'symptom', key: 'symptom:' + s.catalogId, label: item ? item.label : s.catalogId, detail: '', intensity: null, loggedAt: s.loggedAt || null });
+      out.push({ iso: day.date, kind: 'symptom', key: 'symptom:' + s.catalogId, label: item ? item.label : s.catalogId, detail: todLabel(s), intensity: null, loggedAt: s.loggedAt || null });
     });
     (day.moods || []).forEach(m => {
       const item = moodCatalogList.find(c => c.id === m.catalogId);
-      out.push({ iso: day.date, kind: 'mood', key: 'mood:' + m.catalogId, label: item ? item.label : m.catalogId, detail: '', intensity: null, loggedAt: m.loggedAt || null });
+      out.push({ iso: day.date, kind: 'mood', key: 'mood:' + m.catalogId, label: item ? item.label : m.catalogId, detail: todLabel(m), intensity: null, loggedAt: m.loggedAt || null });
     });
     if (day.note && day.note.trim()){
       out.push({ iso: day.date, kind: 'note', key: 'note', label: 'Notiz', detail: day.note.trim(), intensity: null, loggedAt: null });
