@@ -112,4 +112,14 @@ describe('Farben im weichen Design', () => {
       }
     });
   });
+
+  it('lässt die Leiste unten ohne Fläche dahinter schweben', () => {
+    const nav = css.match(/\n {2}\.bottom-nav\{([^}]*)\}/)[1];
+    expect(nav).toContain('position:absolute');
+    expect(nav).toContain('background:none');
+    // Das Milchglas ragt aus #app heraus. Ohne clip verschiebt scrollIntoView() die App.
+    expect(css).toMatch(/& #app\{[^}]*overflow:clip/);
+    // Das Letzte auf jeder Seite muss über die Leiste scrollen können.
+    expect(css).toMatch(/\.today-scroll, \.stats-scroll, \.calendar-scroll\{ padding-bottom:calc\(var\(--nav-space\)/);
+  });
 });

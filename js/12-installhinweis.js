@@ -71,7 +71,8 @@
       <button class="ih-los" type="button"><b>Auf den Startbildschirm legen</b>${zeile}</button>
       <button class="ih-zu" type="button" aria-label="Nicht mehr anzeigen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
     const leiste = d('ueber', '') && document.querySelector(d('ueber', ''));
-    const h = leiste && leiste.offsetParent ? leiste.getBoundingClientRect().height : 0;
+    // Abstand bis zur Oberkante der Leiste, nicht nur ihre Höhe: Sie kann frei über dem Rand schweben.
+    const h = leiste && leiste.offsetParent ? window.innerHeight - leiste.getBoundingClientRect().top : 0;
     el.style.bottom = `calc(${Math.round(h)}px + 12px + ${h ? '0px' : 'env(safe-area-inset-bottom, 0px)'})`;
     document.body.appendChild(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el && el.classList.add('ih-an')));
