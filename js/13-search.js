@@ -35,12 +35,15 @@ const RANGES = [
 const PAGE_DAYS = 40;
 
 /** Suchzustand überlebt das Öffnen eines Tages und den Wechsel zurück. */
-const search = { query: '', kind: 'all', key: null, range: 'all', limit: PAGE_DAYS };
+const search = { query: '', kind: 'all', key: null, range: 'all', limit: PAGE_DAYS, allItems: false };
+
+/** So viele Einträge stehen vorne, der Rest kommt über „Alle“. */
+const ITEMS_FRONT = 5;
 
 function kindColor(kind){
   if (kind === 'pain') return 'var(--color-pain)';
   if (kind === 'symptom') return 'var(--color-symptom)';
-  if (kind === 'mood') return 'var(--color-text-heading)';
+  if (kind === 'mood') return 'var(--color-mood)';
   return 'var(--color-text-muted)';
 }
 
@@ -71,9 +74,23 @@ function chipGroupHTML(options, active, attr){
   `).join('')}</div>`;
 }
 
-/** Auswahl-Chips aller erfassten Einträge, nach Art gruppiert. Freitext
-    filtert die Chips mit; ein gewählter Chip bleibt immer sichtbar. */
+const itemChipHTML = i => `
+  <button type="button" class="search-item-chip${i.key === search.key ? ' is-active' : ''}" data-item-key="${esc(i.key)}" style="--kind:${kindColor(i.kind)}">
+    <span class="search-item-dot"></span>${esc(i.label)}<span class="search-item-count">${i.count}</span>
+  </button>`;
+
+/** Auswahl-Chips der erfassten Einträge: vorne die häufigsten, damit die
+    Treffer gleich zu sehen sind, über „Alle“ alles nach Art gruppiert. Ist
+    einer gewählt, steht nur er da. Freitext filtert die Chips mit. */
 function itemChipsHTML(items){
+  const toggle = (action, label) => `<button type="button" class="search-items-toggle" data-items="${action}">${label}</button>`;
+  if (search.key){
+    return `<div class="search-items"><div class="search-item-chips">${items.filter(i => i.key === search.key).map(itemChipHTML).join('')}${toggle('clear', 'Andere wählen')}</div></div>`;
+  }
+  if (items.length <= ITEMS_FRONT + 1 || !search.allItems){
+    const front = items.length <= ITEMS_FRONT + 1 ? items : items.slice(0, ITEMS_FRONT);
+    return front.length ? `<div class="search-items"><div class="search-item-chips">${front.map(itemChipHTML).join('')}${front.length < items.length ? toggle('all', `Alle ${items.length}`) : ''}</div></div>` : '';
+  }
   const groups = [
     { kind: 'pain', label: 'Schmerzen' },
     { kind: 'symptom', label: 'Symptome' },
@@ -85,14 +102,10 @@ function itemChipsHTML(items){
     return `
       <div class="search-item-group">
         <span class="search-item-group-label">${g.label}</span>
-        <div class="search-item-chips">${list.map(i => `
-          <button type="button" class="search-item-chip${i.key === search.key ? ' is-active' : ''}" data-item-key="${esc(i.key)}" style="--kind:${kindColor(i.kind)}">
-            <span class="search-item-dot"></span>${esc(i.label)}<span class="search-item-count">${i.count}</span>
-          </button>`).join('')}
-        </div>
+        <div class="search-item-chips">${list.map(itemChipHTML).join('')}</div>
       </div>`;
   }).join('');
-  return html ? `<div class="search-items">${html}</div>` : '';
+  return `<div class="search-items">${html}<div>${toggle('fewer', 'Weniger')}</div></div>`;
 }
 
 /** Zeitleiste über den gewählten Zeitraum: Perioden als weiche Bänder,
@@ -161,11 +174,11 @@ function summaryHTML(filtered, dayGroups, title, kind, fromISO){
   if (sum.cycleDayRange){
     const [a, b] = sum.cycleDayRange;
     // Nur bei einem klaren Schwerpunkt — "Tag 2–26" sagt nichts aus.
-    if (b - a <= 7) facts.push(a === b ? `meist an Zyklustag ${a}` : `meist an Zyklustag ${a}–${b}`);
+    if (b - a <= 7) facts.push(['Im Zyklus', a === b ? `meist Tag ${a}` : `meist Tag ${a} bis ${b}`]);
   }
-  if (sum.periodShare != null && sum.days >= 3) facts.push(`${Math.round(sum.periodShare * 100)} % während der Periode`);
-  if (sum.peakHour != null) facts.push(`meist gegen ${sum.peakHour} Uhr`);
-  if (sum.avgIntensity != null) facts.push(`Ø ${sum.avgIntensity.toFixed(1).replace('.', ',')}/10`);
+  if (sum.periodShare != null && sum.days >= 3) facts.push(['Während der Periode', `${Math.round(sum.periodShare * 100)}\u00a0%`]);
+  if (sum.peakHour != null) facts.push(['Uhrzeit', `meist gegen ${sum.peakHour} Uhr`]);
+  if (sum.avgIntensity != null) facts.push(['Stärke im Schnitt', `${sum.avgIntensity.toFixed(1).replace('.', ',')} von 10`]);
   const sameYear = sum.lastIso.slice(0, 4) === String(State.today.getFullYear());
   return `
     <div class="search-summary">
@@ -179,7 +192,7 @@ function summaryHTML(filtered, dayGroups, title, kind, fromISO){
         <div><b>${fmtDate(sum.lastIso, !sameYear)}</b><span>zuletzt</span></div>
       </div>
       ${timelineSVG(dayGroups, fromISO)}
-      ${facts.length ? `<p class="search-summary-facts">${facts.map(f => f.replace(/ /g, '\u00a0')).join(' · ')}</p>` : ''}
+      ${facts.length ? `<div class="st-list search-summary-facts">${facts.map(([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`).join('')}</div>` : ''}
     </div>`;
 }
 
@@ -299,6 +312,15 @@ function wireSearchBody(){
       renderSearchBody();
     });
   });
+  body.querySelectorAll('[data-items]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = /** @type {HTMLElement} */ (btn).dataset.items;
+      if (action === 'clear') search.key = null;
+      else search.allItems = action === 'all';
+      search.limit = PAGE_DAYS;
+      renderSearchBody();
+    });
+  });
   body.querySelectorAll('[data-item-key]').forEach(btn => {
     btn.addEventListener('click', () => {
       const key = /** @type {HTMLElement} */ (btn).dataset.itemKey;
@@ -309,11 +331,7 @@ function wireSearchBody(){
       search.limit = PAGE_DAYS;
       renderSearchBody();
       const scroller = document.querySelector('.search-scroll');
-      const sum = document.querySelector('.search-summary');
-      if (search.key && scroller && sum){
-        const delta = sum.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-        scroller.scrollTo({ top: Math.max(0, scroller.scrollTop + delta - 12), behavior: 'smooth' });
-      }
+      if (search.key && scroller) scroller.scrollTop = 0;
     });
   });
   body.querySelectorAll('[data-day]').forEach(btn => {

@@ -62,6 +62,7 @@
  * @typedef {Object} TaggedItem
  * @property {string} id - pro Vorkommen eindeutig
  * @property {string} catalogId - referenziert den Symptom-/Stimmungs-Katalog
+ * @property {PainTimeOfDay|null} [timeOfDay] - ausdrücklich gewählte Tageszeit (neues Eintragen)
  * @property {string|null} loggedAt - ISO-8601-Zeitstempel
  */
 

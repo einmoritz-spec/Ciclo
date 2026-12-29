@@ -1,6 +1,6 @@
-import { addCustomMood, addCustomSymptom, addMoodOccurrence, addPainEntry, addSymptomOccurrence, emptyDayEntry, removeMoodOccurrence, removePainEntry, removeSymptomOccurrence, restoreDayItems, setDayNote, updatePainEntry } from './01-storage.js';
+import { addCustomMood, addCustomSymptom, addMoodOccurrence, addPainEntry, addSymptomOccurrence, emptyDayEntry, removeMoodOccurrence, removePainEntry, removeSymptomOccurrence, restoreDayItems, setDayNote, setTaggedWhen, stampFromDateAndTime, updatePainEntry } from './01-storage.js';
 import { State, moodCatalog, showToast, symptomCatalog } from './02-state-theme.js';
-import { daysBetween, escapeAttr, formatISODate, parseISODate } from './03-utils.js';
+import { daypartIndex, daysBetween, escapeAttr, formatISODate, parseISODate, timeInputValue } from './03-utils.js';
 import { canMarkBleeding, markBleedingAndSave, periodOn, periodRangeLabel, unmarkBleedingAndSave } from './15-perioden.js';
 import { APP_DATA } from './data/app-data.js';
 
@@ -15,6 +15,10 @@ import { APP_DATA } from './data/app-data.js';
    samt "+ Eigenes" hinter "Mehr". Was für den Tag gewählt ist, bleibt immer
    sichtbar.
 
+   Langes Drücken auf einen Eintrag klappt darunter die genauen Angaben auf:
+   Tageszeit, Uhrzeit, mehrmals am Tag. Nur ein Eintrag ist zugleich aufgeklappt
+   (sheet.detail).
+
    Jeder Abschnitt wird nach einer Änderung einzeln neu aufgebaut, damit eine
    angefangene Notiz und die Scroll-Position unberührt bleiben.
 --------------------------------------------------- */
@@ -23,7 +27,7 @@ import { APP_DATA } from './data/app-data.js';
 
 /** Offenes Sheet oder null. "order" und "front" (ohne "Mehr" sichtbar) stehen
     ab dem Öffnen fest, sonst springen die Chips beim Antippen.
-    @type {{iso: string, onClose: (() => void)|null, view: string|undefined, note: string, order: Record<Kind, string[]>, front: Record<Kind, Set<string>>, open: Set<Kind>, adding: 'symptom'|'mood'|null, returnFocus: HTMLElement|null}|null} */
+    @type {{iso: string, onClose: (() => void)|null, view: string|undefined, note: string, order: Record<Kind, string[]>, front: Record<Kind, Set<string>>, open: Set<Kind>, adding: 'symptom'|'mood'|null, detail: string|null, returnFocus: HTMLElement|null}|null} */
 let sheet = null;
 
 const setLogs = logs => { State.dayLogs = new Map(logs.map(e => [e.date, e])); };
@@ -71,6 +75,26 @@ function moreHTML(kind, title){
   return `<button type="button" class="pick pick--add" data-key="more:${kind}" aria-expanded="${open}" aria-label="${open ? 'Weniger' : 'Mehr'} ${title}">${open ? 'Weniger' : 'Mehr'}</button>`;
 }
 
+/** Tageszeit und Uhrzeit gehören zusammen: Ohne eigene Wahl ist die Tageszeit
+    markiert, in der die Uhrzeit liegt. */
+function daypartRowHTML(kind, o){
+  const part = daypartIndex(o);
+  return `<div class="pick-row pick-row--even">${APP_DATA.PAIN_TIME_OF_DAY.map((t, i) => chip(`tod:${kind}:${o.id}:${t.id}`, t.label, i === part)).join('')}</div>`;
+}
+
+const timeRowHTML = (kind, o) => `<div class="when-row">
+    <label>Uhrzeit <input type="time" class="chip-add-input" data-when="${kind}:${o.id}" value="${o.loggedAt ? timeInputValue(o.loggedAt) : ''}"></label>
+    <button type="button" class="pick pick--add" data-key="drop:${kind}:${o.id}">Entfernen</button>
+  </div>`;
+
+const againHTML = kind => `<div class="pick-row"><button type="button" class="pick pick--add" data-key="again:${kind}">+ Noch einmal</button><button type="button" class="pick pick--add" data-key="close:${kind}">Zuklappen</button></div>`;
+
+/** Genaue Angaben zu einem Symptom oder einer Stimmung, je Vorkommen ein Block. */
+function tagDetailHTML(kind, label, items){
+  return `<div class="pain-detail"><p class="pain-detail-title"><span>${escapeAttr(label)}</span></p>
+    ${items.map(o => daypartRowHTML(kind, o) + timeRowHTML(kind, o)).join('')}${againHTML(kind)}</div>`;
+}
+
 const chip = (key, label, on, extra = '') =>
   `<button type="button" class="pick" data-key="${escapeAttr(key)}" aria-pressed="${on}">${label}${extra}</button>`;
 
@@ -96,22 +120,27 @@ function tagCardHTML(kind, iso){
   const add = sheet.adding === kind
     ? `<form class="chip-add-row" data-add="${kind}"><input type="text" class="chip-add-input" maxlength="40" aria-label="${t.placeholder}" placeholder="${t.placeholder} …"><button type="submit" class="entry-add-btn">Hinzufügen</button></form>`
     : '';
-  return `<h3>${t.title}</h3><div class="pick-row">${chips}${own}${moreHTML(kind, t.title)}</div>${add}`;
+  const detail = sheet.detail && sheet.detail.startsWith(`${kind}:`) ? sheet.detail.slice(kind.length + 1) : null;
+  const items = entryOf(iso)[t.field].filter(o => o.catalogId === detail);
+  const detailHTML = items.length ? tagDetailHTML(kind, (catalog.find(c => c.id === detail) || { label: detail }).label, items) : '';
+  return `<h3>${t.title}</h3><div class="pick-row">${chips}${own}${moreHTML(kind, t.title)}</div>${detailHTML}${add}`;
 }
 
 const painLabel = category => (APP_DATA.PAIN_CATEGORIES.find(c => c.id === category) || { label: 'Schmerzen' }).label;
 
-function painDetailHTML(p){
+function painDetailHTML(p, i, all){
+  const open = sheet.detail === `pain:${p.category || ''}`;
+  const last = !all.slice(i + 1).some(o => o.category === p.category);
   const steps = Array.from({ length: 10 }, (_, i) => {
     const n = i + 1;
     return `<button type="button" class="strength${n <= (p.intensity || 0) ? ' is-filled' : ''}" data-key="str:${p.id}:${n}" aria-label="Stärke ${n} von 10" aria-pressed="${n === p.intensity}">${n}</button>`;
   }).join('');
-  const times = APP_DATA.PAIN_TIME_OF_DAY.map(t => chip(`tod:${p.id}:${t.id}`, t.label, p.timeOfDay === t.id)).join('');
   return `<div class="pain-detail">
       <p class="pain-detail-title"><span>${painLabel(p.category)}</span><span>${p.intensity == null ? 'Wie stark?' : `${p.intensity} von 10`}</span></p>
       <div class="strength-row">${steps}</div>
-      <div class="pick-row pick-row--even">${times}</div>
+      ${daypartRowHTML('pain', p)}
       ${p.category === 'sonstige' ? `<input type="text" class="chip-add-input" data-pain-note="${p.id}" aria-label="Was genau?" placeholder="Was genau?" value="${escapeAttr(p.note || '')}">` : ''}
+      ${open ? timeRowHTML('pain', p) + (last ? againHTML('pain') : '') : ''}
     </div>`;
 }
 
@@ -157,7 +186,7 @@ function toggleTag(kind, id){
   const hits = before[t.field].filter(o => o.catalogId === id);
   if (!hits.length) return setLogs(t.add(iso, id, stampFor(iso)));
   hits.forEach(o => setLogs(t.remove(iso, o.id)));
-  if (hits.length > 1) offerUndo((t.catalog().find(c => c.id === id) || { label: 'Eintrag' }).label, before);
+  if (hits.length > 1 || hits.some(o => o.timeOfDay)) offerUndo((t.catalog().find(c => c.id === id) || { label: 'Eintrag' }).label, before);
 }
 
 function togglePain(category){
@@ -175,13 +204,71 @@ function offerUndo(label, before){
   showToast(`${label} entfernt`, { label: 'Rückgängig', onConfirm: () => { setLogs(restoreDayItems(iso, before)); refresh(); } });
 }
 
+/** Entfernt ein einzelnes Vorkommen aus den genauen Angaben. */
+function dropOne(kind, id){
+  const { iso } = sheet;
+  const before = entryOf(iso);
+  const item = before[KINDS[kind].field].find(o => o.id === id);
+  if (!item) return;
+  setLogs(kind === 'pain' ? removePainEntry(iso, id) : TAGS[kind].remove(iso, id));
+  offerUndo(kind === 'pain' ? painLabel(item.category) : (TAGS[kind].catalog().find(c => c.id === item.catalogId) || { label: 'Eintrag' }).label, before);
+}
+
+/** Setzt Tageszeit und Uhrzeit eines Vorkommens. @param {Kind} kind */
+function setWhen(kind, id, when){
+  if (kind === 'pain') patchPain(id, when);
+  else setLogs(setTaggedWhen(sheet.iso, /** @type {'symptoms'|'moods'} */ (TAGS[kind].field), id, when));
+}
+
+const findItem = (kind, id) => entryOf(sheet.iso)[KINDS[kind].field].find(o => o.id === id);
+
+/** Eine Tageszeit, die nicht zur Uhrzeit passt, ersetzt sie: "Morgens" heißt,
+    dass die automatisch gesetzte Uhrzeit nicht stimmt. Nochmal antippen löscht beides. */
+function pickDaypart(kind, id, part){
+  const item = findItem(kind, id);
+  if (!item) return;
+  const current = daypartIndex(item);
+  const chosen = APP_DATA.PAIN_TIME_OF_DAY.findIndex(t => t.id === part);
+  setWhen(kind, id, { timeOfDay: current === chosen ? null : part, loggedAt: null });
+}
+
+/** Die Uhrzeit bestimmt die Tageszeit. Nur die Markierung wird nachgezogen: Ein
+    Neuaufbau würde das Feld mitten in der Eingabe schließen. */
+function changeTime(input){
+  const [kind, id] = input.dataset.when.split(':');
+  if (!findItem(kind, id)) return;
+  setWhen(kind, id, { timeOfDay: null, loggedAt: input.value ? stampFromDateAndTime(sheet.iso, input.value) : null });
+  const part = daypartIndex(findItem(kind, id));
+  APP_DATA.PAIN_TIME_OF_DAY.forEach((t, i) => {
+    const btn = document.querySelector(`#entrySheet [data-key="tod:${kind}:${id}:${t.id}"]`);
+    if (btn) btn.setAttribute('aria-pressed', String(i === part));
+  });
+}
+
+/** Langes Drücken: wählt den Eintrag aus, falls nötig, und klappt die genauen
+    Angaben auf. */
+function openDetail(key){
+  const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  if (!selectedIds(kind, sheet.iso).includes(id)){
+    sheet.front[kind].add(id);
+    if (kind === 'pain') togglePain(id); else toggleTag(kind, id);
+  }
+  const before = sheet.detail;
+  sheet.detail = key;
+  if (before && !before.startsWith(`${kind}:`)) renderCard(before.slice(0, before.indexOf(':')));
+  renderCard(kind, key);
+  const input = document.querySelector(`#entrySheet [data-card="${kind}"] [data-when]`);
+  const block = input && input.closest('.pain-detail');
+  if (block && block.scrollIntoView) block.scrollIntoView({ block: 'nearest' });
+}
+
 function patchPain(id, change){
   const item = entryOf(sheet.iso).pain.find(p => p.id === id);
   if (item) setLogs(updatePainEntry(sheet.iso, id, { ...item, ...change }));
 }
 
 function handlePick(key){
-  const [kind, a, b] = key.split(':');
+  const [kind, a, b, c] = key.split(':');
   const { iso } = sheet;
   if (kind === 'period'){
     const active = !!periodOn(State.periods, iso);
@@ -212,6 +299,26 @@ function handlePick(key){
     if (input) input.focus();
     return;
   }
+  if (kind === 'tod'){
+    pickDaypart(a, b, c);
+    return renderCard(a, key);
+  }
+  if (kind === 'drop'){
+    dropOne(a, b);
+    return renderCard(a);
+  }
+  if (kind === 'close'){
+    const chipKey = sheet.detail;
+    sheet.detail = null;
+    return renderCard(a, chipKey);
+  }
+  if (kind === 'again'){
+    const id = sheet.detail.slice(a.length + 1);
+    // Die Uhrzeit des weiteren Mals ist offen, sie wird gleich darunter eingestellt.
+    if (a === 'pain') setLogs(addPainEntry(iso, { category: id, intensity: null, timeOfDay: null, loggedAt: null }));
+    else setLogs(TAGS[a].add(iso, id, null));
+    return renderCard(a, key);
+  }
   // Einmal angetippt bleibt der Chip stehen, auch wenn er wieder abgewählt ist.
   if (kind === 'symptom' || kind === 'mood' || kind === 'pain') sheet.front[kind].add(a);
   if (kind === 'symptom' || kind === 'mood') toggleTag(kind, a);
@@ -219,11 +326,9 @@ function handlePick(key){
   else if (kind === 'str'){
     const n = Number(b), item = entryOf(iso).pain.find(p => p.id === a);
     patchPain(a, { intensity: item && item.intensity === n ? null : n });
-  } else if (kind === 'tod'){
-    const item = entryOf(iso).pain.find(p => p.id === a);
-    patchPain(a, { timeOfDay: item && item.timeOfDay === b ? null : b });
   }
-  renderCard(kind === 'str' || kind === 'tod' ? 'pain' : kind, key);
+  if (sheet.detail === key) sheet.detail = null;
+  renderCard(kind === 'str' ? 'pain' : kind, key);
 }
 
 function addOwn(kind, input){
@@ -269,6 +374,42 @@ export function closeEntrySheet(){
   if (onClose) onClose();
 }
 
+/** Langes Drücken auf einen Eintrag. Am Rechner und mit der Tastatur geht es über
+    das Kontextmenü. Der click beim Loslassen wird geschluckt: Der Chip ist da
+    schon neu gezeichnet, deshalb hängt alles am Sheet statt am Chip. */
+function wireLongPress(root){
+  let timer = null, fired = false, x = 0, y = 0;
+  const chipKey = e => {
+    const btn = /** @type {HTMLElement|null} */ (/** @type {Element} */ (e.target).closest('.pick[data-key]'));
+    return btn && /^(mood|pain|symptom):/.test(btn.dataset.key) ? btn.dataset.key : null;
+  };
+  const stop = () => { clearTimeout(timer); timer = null; };
+  const fire = key => { stop(); fired = true; if (sheet) openDetail(key); };
+  root.addEventListener('pointerdown', e => {
+    stop();
+    fired = false;
+    const key = e.button ? null : chipKey(e);
+    if (!key) return;
+    x = e.clientX; y = e.clientY;
+    timer = setTimeout(() => fire(key), 500);
+  });
+  root.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
+  root.addEventListener('pointerup', stop);
+  root.addEventListener('pointercancel', stop);
+  root.addEventListener('contextmenu', e => {
+    const key = chipKey(e);
+    if (!key) return;
+    e.preventDefault();
+    const touch = timer !== null;
+    if (!fired) fire(key);
+    if (!touch) fired = false; // Rechtsklick und Tastatur lösen danach keinen click aus
+  });
+  root.addEventListener('click', e => {
+    if (fired){ e.stopImmediatePropagation(); e.preventDefault(); }
+    fired = false;
+  }, true);
+}
+
 /** @param {string} iso @param {() => void} [onClose] */
 export function openEntrySheet(iso, onClose){
   closeEntrySheet();
@@ -281,6 +422,7 @@ export function openEntrySheet(iso, onClose){
     front: { mood: front('mood'), pain: front('pain'), symptom: front('symptom') },
     open: new Set(),
     adding: null,
+    detail: null,
     returnFocus: /** @type {HTMLElement|null} */ (document.activeElement)
   };
   const date = parseISODate(iso);
@@ -292,6 +434,7 @@ export function openEntrySheet(iso, onClose){
     <div class="pain-sheet entry-sheet" id="entrySheet" role="dialog" aria-modal="true" aria-labelledby="entryTitle" tabindex="-1">
       <div class="entry-sheet-body">
         <h2 class="entry-title" id="entryTitle">${dayName}, ${date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</h2>
+        <p class="entry-hint entry-tip">Lange drücken für Uhrzeit und Tageszeit</p>
         <div class="entry-card">
           <section class="entry-section entry-section--row" data-card="period" style="--kind:var(--color-period-text)"></section>
           <section class="entry-section" data-card="mood" style="--kind:var(--color-mood, var(--color-text-heading))"></section>
@@ -308,6 +451,7 @@ export function openEntrySheet(iso, onClose){
   Object.keys(CARDS).forEach(name => renderCard(name));
   if (sheet.note) showNote();
 
+  wireLongPress(backdrop);
   backdrop.addEventListener('click', e => {
     if (e.target === backdrop) return closeEntrySheet();
     const btn = /** @type {HTMLElement} */ (/** @type {Element} */ (e.target).closest('[data-key]'));
@@ -320,6 +464,7 @@ export function openEntrySheet(iso, onClose){
   });
   backdrop.addEventListener('change', e => {
     const input = /** @type {HTMLInputElement} */ (e.target);
+    if (input.dataset.when) changeTime(input);
     if (input.dataset.painNote) patchPain(input.dataset.painNote, { note: input.value });
   });
   const note = /** @type {HTMLTextAreaElement} */ (document.getElementById('entryNote'));

@@ -298,8 +298,25 @@ button{
 .day-marker--mood{
   width: 6px;
   height: 6px;
-  background: var(--color-text-heading);
+  background: var(--color-mood);
 }
+/* Erste Schritte: solange noch keine Periode eingetragen ist */
+.calendar-start-hint{
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  display: grid;
+  gap: 3px;
+  margin: 0 16px 12px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.14);
+  color: var(--color-text-heading);
+  font-size: 14.5px;
+}
+.calendar-start-hint[hidden]{ display: none; }
+.calendar-start-hint b{ font-size: 17px; }
 
 /* ---------- Tages-Sheet: Schmerzen/Symptome/Stimmung (Detailgrad
    "Detailliert", siehe openDayDetailSheet() in 04-calendar.js) ---------- */
@@ -566,6 +583,7 @@ button{
 .entry-sheet-body{ flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 16px 16px; }
 .entry-title{ margin: 0 0 12px; font-size: 23px; font-weight: 800; line-height: 1.2; color: var(--color-text-heading); }
 .entry-hint{ margin: 0; font-size: 14px; color: var(--color-text-day); }
+.entry-tip{ margin: -8px 0 12px; }
 .entry-card{ padding: 2px 14px; border-radius: 16px; background: var(--color-surface); }
 .entry-card h3{ margin: 0; font-size: 17px; font-weight: 800; color: var(--color-text-heading); }
 .entry-section{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 11px 0; }
@@ -597,7 +615,17 @@ button{
 :root[data-theme="dark"] .strength.is-filled{ background: var(--kind); color: var(--color-bg); }
 .pick--add{ background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-text-heading) 25%, transparent); }
 .pick-count{ font-size: 13px; opacity: 0.85; }
-.pain-detail{ display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--color-text-heading) 10%, transparent); }
+.pick[data-key]{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+/* "Nein" ist der Normalfall und bleibt ohne Farbe */
+.pick[data-key="period:no"][aria-pressed="true"]{ background: var(--color-bg); color: var(--color-text-heading); box-shadow: inset 0 0 0 2px var(--color-text-heading); }
+:root[data-theme="dark"] .pick[data-key="period:no"][aria-pressed="true"]{ background: var(--color-bg); color: var(--color-text-heading); }
+.when-row{ display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.when-row label{ display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; font-weight: 700; color: var(--color-text-heading); }
+.when-row .chip-add-input{ flex: 0 0 auto; width: auto; min-width: 96px; padding-inline: 10px; }
+.when-row .pick{ flex: 0 0 auto; padding: 0 11px; }
+:root[data-theme="dark"] .when-row .chip-add-input{ color-scheme: dark; }
+.when-row + .pick-row--even{ margin-top: 8px; }
+.pain-detail{ display: grid; grid-template-columns: minmax(0, 1fr); scroll-margin-bottom: 20px; gap: 8px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--color-text-heading) 10%, transparent); }
 .pain-detail-title{ display: flex; justify-content: space-between; margin: 0; font-size: 15px; font-weight: 700; color: var(--color-text-heading); }
 .strength-row{ display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
 .strength{ height: 44px; border-radius: 8px; background: var(--color-bg); color: var(--color-text-heading); font-size: 14px; font-weight: 700; text-align: center; }
@@ -2033,6 +2061,7 @@ body:has(.entry-sheet) .visibility-toast{ top: calc(76px + env(safe-area-inset-t
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
+.search-items-toggle{ min-height: 40px; padding: 0 10px; color: var(--color-accent); font-size: 14px; font-weight: 700; }
 .search-item-dot{ width: 8px; height: 8px; border-radius: 50%; background: var(--kind); flex: 0 0 auto; }
 .search-item-count{
   min-width: 22px;
@@ -2082,13 +2111,7 @@ body:has(.entry-sheet) .visibility-toast{ top: calc(76px + env(safe-area-inset-t
 .search-tl-period{ fill: var(--color-period-bg); }
 .search-tl-grid{ stroke: var(--color-surface); stroke-width: 1; }
 .search-tl-label{ font-size: 9px; font-weight: 700; fill: var(--color-text-muted); }
-.search-summary-facts{
-  margin: 10px 0 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--color-accent);
-  line-height: 1.45;
-}
+.search-summary-facts{ margin-top: 10px; }
 
 .search-month-head{
   display: flex;
@@ -2166,3 +2189,6 @@ body:has(.entry-sheet) .visibility-toast{ top: calc(76px + env(safe-area-inset-t
   color: var(--color-text-muted);
   line-height: 1.5;
 }
+
+.settings-list > [hidden]{ display: none; }
+.settings-list > [hidden]:first-child + *{ border-top: none; background: none; }

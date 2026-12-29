@@ -104,12 +104,21 @@ export function softAccentTones(hex, mode){
     ink = tone(inkL, 0.165);
   }
 
+  // Flächen mit kleinen Zahlen (Periodentage): 4,5:1 zur Schrift darauf
+  const onHot = contrastRatio(accent, '#ffffff') >= 2.9 ? '#ffffff' : '#1B211E';
+  let numL = L, num = accent;
+  while (contrastRatio(num, onHot) < 4.5 && numL > 0.1 && numL < 0.95){
+    numL += onHot === '#ffffff' ? -0.01 : 0.01;
+    num = tone(numL, 0.185);
+  }
+
   // Das fruchtbare Fenster liegt direkt neben der Periode: bei grünem Akzent Gold statt Grün
   const nearGreen = base.c > 0.03 && deg > 110 && deg < 205;
   return {
     '--accent': accent, '--accent-ink': ink,
     // Zeichen auf der farbigen Taste: weiß, solange es sich abhebt, sonst dunkel
-    '--on-hot': contrastRatio(accent, '#ffffff') >= 2.9 ? '#ffffff' : '#1B211E',
+    '--on-hot': onHot,
+    '--num-1': num, '--num-2': tone(numL + (onHot === '#ffffff' ? -0.05 : 0.03), 0.185), '--on-num': onHot,
     '--hot-1': tone(L + 0.03, 0.185), '--hot-2': tone(L - 0.048, 0.195),
     '--hot-deep': triplet(tone(0.38, 0.127)), '--hot-glint': triplet(tone(0.85, 0.092)),
     '--liq-1': tone(Math.min(0.88, L + 0.11), 0.15), '--liq-2': tone(L + 0.018, 0.188), '--liq-3': tone(L - 0.044, 0.194),
