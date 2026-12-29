@@ -1875,6 +1875,7 @@ body:has(.entry-sheet) .visibility-toast{ top: calc(76px + env(safe-area-inset-t
   padding: 8px 4px;
   color: var(--color-text-muted);
 }
+.nav-well{ display: none; } /* gleitende Markierung, nur im weichen Design */
 .nav-tab-icon{ display: flex; }
 .nav-tab-icon svg{
   width: 24px;

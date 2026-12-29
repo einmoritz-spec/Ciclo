@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { loadPeriods } from '../js/01-storage.js';
 import { State } from '../js/02-state-theme.js';
 import { addDays, computeTodayOutlook, computeUpcomingPatterns, formatISODate, parseISODate } from '../js/03-utils.js';
@@ -70,6 +70,28 @@ describe('Startseite „Heute“', () => {
     State.dayLogs = new Map();
     State.settings.newHome = true;
     document.body.innerHTML = '<div id="app"></div>';
+  });
+
+  it('lässt die Markierung nur beim Wechsel des Reiters gleiten', () => {
+    const slides = [];
+    const proto = /** @type {any} */ (HTMLElement.prototype);
+    proto.animate = function(){ if (this.className === 'nav-well') slides.push(this.closest('.nav-tab').dataset.tab); };
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+    const hadMatchMedia = window.matchMedia;
+    window.matchMedia = /** @type {any} */ (() => ({ matches: false }));
+    try {
+      renderViewByState({ view: 'today' });
+      slides.length = 0;
+      renderViewByState({ view: 'today' });
+      expect(slides).toEqual([]);
+      renderViewByState({ view: 'stats' });
+      renderViewByState({ view: 'today' });
+      expect(slides).toEqual(['stats', 'today']);
+    } finally {
+      delete proto.animate;
+      width.mockRestore();
+      window.matchMedia = hadMatchMedia;
+    }
   });
 
   it('steht nur bei eingeschaltetem Schalter als erster Reiter in der Leiste', () => {

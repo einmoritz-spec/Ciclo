@@ -38,7 +38,7 @@ export function bottomNavHTML(active){
     <nav class="bottom-nav">
       ${navTabs().map(t => `
         <button type="button" class="nav-tab${active === t.id ? ' is-active' : ''}" data-tab="${t.id}"${active === t.id ? ' aria-current="page"' : ''}>
-          <span class="nav-tab-icon">${t.icon}</span>
+          ${active === t.id ? '<span class="nav-well" aria-hidden="true"></span>' : ''}<span class="nav-tab-icon">${t.icon}</span>
           <span class="nav-tab-label">${t.label}</span>
         </button>
       `).join('')}
@@ -46,12 +46,49 @@ export function bottomNavHTML(active){
   `;
 }
 
+/* Welcher Reiter zuletzt aktiv war und wo seine Markierung beim Antippen gerade
+   stand. Die Leiste wird bei jedem Wechsel neu gebaut, deshalb hier gemerkt. */
+let lastTab = null;
+let wellLeft = null;
+
+/** Lässt die Markierung vom vorigen zum neuen Reiter gleiten und blendet die
+    Farben mit. Nur im weichen Design sichtbar, .nav-well gibt es im klassischen
+    nicht (display:none). */
+function animateNavSwitch(){
+  /** @type {HTMLElement|null} */ const tab = document.querySelector('.bottom-nav .nav-tab.is-active');
+  if (!tab) return;
+  /** @type {HTMLElement|null} */ const prev = document.querySelector(`.bottom-nav .nav-tab[data-tab="${lastTab}"]`);
+  const from = wellLeft;
+  lastTab = tab.dataset.tab;
+  wellLeft = null;
+  /** @type {HTMLElement} */ const well = tab.querySelector('.nav-well');
+  if (!prev || prev === tab || !well.animate || !well.offsetWidth) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const distance = (from ?? prev.getBoundingClientRect().left) - tab.getBoundingClientRect().left;
+  well.animate([{ transform: `translateX(${distance}px)` }, { transform: 'none' }],
+    { duration: 440, easing: 'cubic-bezier(.45,.05,.2,1.06)' });
+  const active = getComputedStyle(tab).color;
+  const idle = getComputedStyle(prev).color;
+  const fade = { duration: 240, easing: 'ease-out' };
+  [tab, tab.querySelector('.nav-tab-label')].forEach(el => el.animate([{ color: idle }, { color: active }], fade));
+  [prev, prev.querySelector('.nav-tab-label')].forEach(el => el.animate([{ color: active }, { color: idle }], fade));
+  tab.querySelector('.nav-tab-icon').animate([{ transform: 'scale(.84)' }, { transform: 'scale(1.06)', offset: 0.6 }, { transform: 'none' }],
+    { duration: 380, easing: 'ease-out' });
+}
+
 export function wireBottomNav(){
   const tabs = navTabs();
   /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.bottom-nav .nav-tab')).forEach(btn => {
     const tab = tabs.find(t => t.id === btn.dataset.tab);
-    if (tab) btn.onclick = () => tab.go();
+    if (tab) btn.onclick = () => {
+      // Wer mitten im Gleiten weitertippt, sieht die Markierung von dort weiterlaufen.
+      const well = document.querySelector('.bottom-nav .nav-well');
+      wellLeft = well && well.getBoundingClientRect().left;
+      tab.go();
+    };
   });
+  animateNavSwitch();
 }
 
 /** Logo-Button oben links auf den Haupt-Tabs (Heute/Kalender/Auswertung) —

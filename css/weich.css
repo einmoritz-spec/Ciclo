@@ -206,9 +206,11 @@
     -webkit-backdrop-filter:blur(18px) saturate(1.5); backdrop-filter:blur(18px) saturate(1.5);
   }
   .bottom-nav::after{ content:''; position:absolute; z-index:-1; inset:0; border-radius:inherit; pointer-events:none; box-shadow:var(--rim); }
-  .nav-tab{ min-height:0; padding:4px; color:var(--on-glass); border-radius:999px; transition:box-shadow .2s var(--ease), color .2s ease; }
+  .nav-tab{ position:relative; min-height:0; padding:4px; color:var(--on-glass); border-radius:999px; }
   .nav-tab-icon svg{ width:21px; height:21px; }
-  .nav-tab.is-active{ background:var(--dip); box-shadow:var(--press-sm); color:var(--accent-ink); }
+  .nav-tab.is-active{ color:var(--accent-ink); }
+  /* Mulde unter dem aktiven Reiter, gleitet beim Wechsel (animateNavSwitch() in 05-navigation.js) */
+  .nav-well{ display:block; position:absolute; z-index:-1; inset:0; border-radius:inherit; background:var(--dip); box-shadow:var(--press-sm); }
   .nav-tab.is-active .nav-tab-label{ font-weight:650; color:var(--accent-ink); }
   .nav-tab:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
 
