@@ -1022,6 +1022,30 @@ export function computeTodayOutlook(periods, today){
   };
 }
 
+/** Phasen des laufenden Zyklus mit Zyklustagen (from/to) und Datum, lückenlos vom
+    ersten Tag der Periode bis zum Tag vor der nächsten. Leere Phasen entfallen
+    (z.B. keine Follikelphase bei kurzem Zyklus). Ist die Periode überfällig,
+    reicht die Lutealphase bis heute. Ohne Vorhersage oder bei einer
+    Erfassungslücke gibt es keine sinnvollen Zeiträume -> []. */
+export function computeCyclePhases(outlook, showFertile = true){
+  if (!outlook.expected || outlook.state === 'gap') return [];
+  const { periodLength, fertileFromDay, fertileToDay, cycleDay, avgCycleLength, lastPeriodStart } = outlook;
+  // Ohne fruchtbare Tage trennt der Eisprung (Tag vor dem Fensterende) die beiden Phasen.
+  const lutealFrom = showFertile ? fertileToDay + 1 : fertileToDay - 1;
+  const afterPeriod = periodLength + 1;
+  return [
+    { id: 'period', from: 1, to: periodLength },
+    { id: 'follicular', from: afterPeriod, to: showFertile ? fertileFromDay - 1 : lutealFrom - 1 },
+    ...(showFertile ? [{ id: 'fertile', from: Math.max(fertileFromDay, afterPeriod), to: fertileToDay }] : []),
+    { id: 'luteal', from: Math.max(lutealFrom, afterPeriod), to: Math.max(avgCycleLength, cycleDay) }
+  ].filter(p => p.from <= p.to).map(p => ({
+    ...p,
+    fromDate: addDays(lastPeriodStart, p.from - 1),
+    toDate: addDays(lastPeriodStart, p.to - 1),
+    isNow: cycleDay >= p.from && cycleDay <= p.to
+  }));
+}
+
 /** Übersetzt die Muster aus computeRecurringPatterns() in Kalendertage ab heute:
     was in den nächsten `horizonDays` Tagen typischerweise ansteht. `isNow` heißt,
     der übliche Zeitraum hat schon begonnen. Sortiert nach Beginn. */

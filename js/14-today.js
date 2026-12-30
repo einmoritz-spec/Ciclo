@@ -1,6 +1,6 @@
 import { addPeriodEntry, deletePeriodEntry, loadPeriods, updatePeriodEntry } from './01-storage.js';
 import { State, isItemHidden, isNewViewOn, moodCatalog, symptomCatalog } from './02-state-theme.js';
-import { computeRecurringPatterns, computeTodayOutlook, computeUpcomingPatterns, daysBetween, escapeAttr, flattenDayEntries, formatISODate, parseISODate } from './03-utils.js';
+import { computeCyclePhases, computeRecurringPatterns, computeTodayOutlook, computeUpcomingPatterns, daysBetween, escapeAttr, flattenDayEntries, formatISODate, parseISODate } from './03-utils.js';
 import { openDayEntry } from './04-calendar.js';
 import { appLogoButtonHTML, bottomNavHTML, goCalendar, headerActionsHTML, pushView, wireBottomNav, wireHeaderActions } from './05-navigation.js';
 import { APP_DATA } from './data/app-data.js';
@@ -16,6 +16,7 @@ import { APP_DATA } from './data/app-data.js';
 
 const UPCOMING_DAYS = 14;
 const UPCOMING_LIMIT = 4;
+const PHASE_LABELS = { period: 'Periode', follicular: 'Follikelphase', fertile: 'Fruchtbare Tage', luteal: 'Lutealphase' };
 
 /** Letzte Änderung an der Periode, solange sie sich hier zurücknehmen lässt.
     @type {{ text: string, undo: () => void }|null} */
@@ -32,9 +33,10 @@ function fmt(date, options){
 function fmtDay(date){ return fmt(date, { day: 'numeric', month: 'long' }); }
 function fmtWeekday(date){ return fmt(date, { weekday: 'short', day: 'numeric', month: 'long' }); }
 function fmtDayShort(date){ return fmt(date, { day: 'numeric', month: 'short' }); }
-function fmtRange(from, to){
+function fmtRange(from, to, format = fmtDay){
+  if (formatISODate(from) === formatISODate(to)) return format(from);
   const sameMonth = from.getMonth() === to.getMonth() && from.getFullYear() === to.getFullYear();
-  return sameMonth ? `${from.getDate()}.\u00a0bis\u00a0${fmtDay(to)}` : `${fmtDay(from)} bis ${fmtDay(to)}`;
+  return sameMonth ? `${from.getDate()}.\u00a0bis\u00a0${format(to)}` : `${format(from)} bis ${format(to)}`;
 }
 function days(n, dative){
   return n === 1 ? '1 Tag' : `${n} ${dative ? 'Tagen' : 'Tage'}`;
@@ -68,26 +70,23 @@ function heroTexts(o){
   }
 }
 
-/** Zeitleiste des laufenden Zyklus: Periode, fruchtbares Fenster, heute. */
+/** Zeitleiste des laufenden Zyklus und darunter jede Phase mit ihrem Zeitraum. */
 function timelineHTML(o){
-  if (!o.expected || o.state === 'gap') return '';
+  const phases = computeCyclePhases(o, !isItemHidden('stat-fertileWindow'));
+  if (!phases.length) return '';
   const total = o.avgCycleLength;
   const pct = day => Math.min(100, Math.max(0, day / total * 100));
-  const seg = (cls, from, to) => `<i class="${cls}" style="left:${pct(from - 1).toFixed(1)}%;width:${(pct(to) - pct(from - 1)).toFixed(1)}%"></i>`;
-  const fertileFrom = Math.max(o.fertileFromDay, o.periodLength + 1);
-  const showFertile = !isItemHidden('stat-fertileWindow') && fertileFrom <= o.fertileToDay;
-  const fertileMid = (pct(fertileFrom - 1) + pct(o.fertileToDay)) / 2;
+  const bars = phases.filter(p => p.id === 'period' || p.id === 'fertile').map(p =>
+    `<i class="is-${p.id}" style="left:${pct(p.from - 1).toFixed(1)}%;width:${(pct(p.to) - pct(p.from - 1)).toFixed(1)}%"></i>`);
   return `
-    <div class="today-timeline" role="img" aria-label="Zyklustag ${o.cycleDay}, dein Zyklus dauert im Schnitt ${total} Tage">
-      <div class="today-timeline-bar">
-        ${seg('is-period', 1, o.periodLength)}
-        ${showFertile ? seg('is-fertile', fertileFrom, o.fertileToDay) : ''}
+    <div class="today-timeline">
+      <div class="today-timeline-bar" role="img" aria-label="Zyklustag ${o.cycleDay}, dein Zyklus dauert im Schnitt ${total} Tage">
+        ${bars.join('')}
         <b style="left:${pct(o.cycleDay - 0.5).toFixed(1)}%"></b>
       </div>
-      <div class="today-timeline-labels">
-        <span>Periode</span>
-        ${showFertile ? `<span class="is-fertile" style="left:${fertileMid.toFixed(1)}%">fruchtbar</span>` : ''}
-      </div>
+      <ul class="today-phases">
+        ${phases.map(p => `<li${p.isNow ? ' class="is-now"' : ''}><i class="is-${p.id}"></i><span>${PHASE_LABELS[p.id]}${p.isNow ? ' · jetzt' : ''}</span><span>${fmtRange(p.fromDate, p.toDate, fmtDayShort)}</span></li>`).join('')}
+      </ul>
     </div>`;
 }
 

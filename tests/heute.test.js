@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { loadPeriods } from '../js/01-storage.js';
 import { State } from '../js/02-state-theme.js';
-import { addDays, computeTodayOutlook, computeUpcomingPatterns, formatISODate, parseISODate } from '../js/03-utils.js';
+import { addDays, computeCyclePhases, computeTodayOutlook, computeUpcomingPatterns, formatISODate, parseISODate } from '../js/03-utils.js';
 import { bottomNavHTML, renderViewByState } from '../js/05-navigation.js';
 
 const iso = (start, offset) => formatISODate(addDays(parseISODate(start), offset));
@@ -40,6 +40,41 @@ describe('computeTodayOutlook', () => {
     expect(at('2026-12-27', []).state).toBe('empty');
     expect(at('2026-12-27', [period('2026-12-07')])).toMatchObject({ state: 'first', expected: null, rangeFrom: null });
     expect(at('2026-12-01', [period('2026-12-07')]).state).toBe('empty');
+  });
+});
+
+describe('computeCyclePhases', () => {
+  const phases = (date, list = periods, showFertile = true) => computeCyclePhases(at(date, list), showFertile)
+    .map(p => [p.id, formatISODate(p.fromDate), formatISODate(p.toDate), p.isNow]);
+
+  it('nennt alle Phasen lückenlos bis zum Tag vor der nächsten Periode', () => {
+    expect(phases('2026-12-27')).toEqual([
+      ['period', '2026-12-07', '2026-12-11', false],
+      ['follicular', '2026-12-12', '2026-12-15', false],
+      ['fertile', '2026-12-16', '2026-12-22', false],
+      ['luteal', '2026-12-23', '2027-01-04', true]
+    ]);
+  });
+  it('lässt ausgeblendete fruchtbare Tage weg, ohne eine Lücke zu lassen', () => {
+    expect(phases('2026-12-10', periods, false)).toEqual([
+      ['period', '2026-12-07', '2026-12-11', true],
+      ['follicular', '2026-12-12', '2026-12-20', false],
+      ['luteal', '2026-12-21', '2027-01-04', false]
+    ]);
+  });
+  it('verlängert die Lutealphase bis heute, wenn die Periode überfällig ist', () => {
+    expect(phases('2027-01-09').at(-1)).toEqual(['luteal', '2026-12-23', '2027-01-09', true]);
+  });
+  it('lässt bei kurzem Zyklus die leere Follikelphase weg', () => {
+    const short = ['2026-10-26', '2026-11-16', '2026-12-07'].map(s => period(s));
+    expect(phases('2026-12-13', short).map(p => p.slice(0, 3))).toEqual([
+      ['period', '2026-12-07', '2026-12-11'], ['fertile', '2026-12-12', '2026-12-14'], ['luteal', '2026-12-15', '2026-12-27']
+    ]);
+  });
+  it('bleibt ohne Vorhersage und bei einer Erfassungslücke leer', () => {
+    expect(phases('2026-12-27', [])).toEqual([]);
+    expect(phases('2026-12-27', [period('2026-12-07')])).toEqual([]);
+    expect(phases('2027-02-10')).toEqual([]);
   });
 });
 
@@ -133,6 +168,20 @@ describe('Startseite „Heute“', () => {
     expect(tabs()[0]).toBe('today');
     State.settings.newHome = false;
     expect(tabs()).not.toContain('today');
+  });
+  it('zeigt die Zeiträume der Phasen direkt, ohne Antippen', () => {
+    vi.useFakeTimers({ now: parseISODate('2026-12-27'), toFake: ['Date'] });
+    try {
+      State.periods = periods;
+      renderViewByState({ view: 'today' });
+      const rows = [...document.querySelectorAll('.today-phases li')].map(li => [...li.querySelectorAll('span')].map(s => s.textContent.replace(/\u00a0/g, ' ')));
+      expect(rows).toEqual([
+        ['Periode', '7. bis 11. Dez.'], ['Follikelphase', '12. bis 15. Dez.'],
+        ['Fruchtbare Tage', '16. bis 22. Dez.'], ['Lutealphase · jetzt', '23. Dez. bis 4. Jan.']
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('trägt den Beginn der Periode ein und nimmt ihn zurück', () => {
     renderViewByState({ view: 'today' });
