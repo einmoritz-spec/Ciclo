@@ -129,6 +129,41 @@ describe('Startseite „Heute“', () => {
     }
   });
 
+  it('wechselt beim Ziehen der Markierung erst beim Loslassen, und nur einmal', () => {
+    const proto = /** @type {any} */ (HTMLElement.prototype);
+    proto.setPointerCapture = () => {};
+    proto.getAnimations = () => [];
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(){
+      const tab = this.closest('.nav-tab');
+      return /** @type {any} */ ({ left: tab ? ['today', 'calendar', 'stats'].indexOf(tab.dataset.tab) * 100 : 0 });
+    });
+    const active = () => /** @type {HTMLElement} */ (document.querySelector('.nav-tab.is-active')).dataset.tab;
+    const fire = (type, x) => {
+      const e = new MouseEvent(type, { bubbles: true, clientX: x });
+      Object.assign(e, { pointerId: 1, isPrimary: true });
+      document.querySelector('.bottom-nav .is-active').dispatchEvent(e);
+    };
+    try {
+      renderViewByState({ view: 'today' });
+      const before = history.length;
+      fire('pointerdown', 50); fire('pointermove', 150); fire('pointermove', 250);
+      expect(active()).toBe('today');
+      fire('pointerup', 250);
+      expect(active()).toBe('stats');
+      /** @type {HTMLElement} */ (document.querySelector('[data-tab="calendar"]')).click(); // nachgeschickter Klick
+      expect(active()).toBe('stats');
+      expect(history.length).toBe(before + 1);
+      fire('pointerdown', 250); fire('pointermove', 50); fire('pointercancel', 50);
+      expect(active()).toBe('stats');
+    } finally {
+      delete proto.setPointerCapture;
+      delete proto.getAnimations;
+      width.mockRestore();
+      rect.mockRestore();
+    }
+  });
+
   it('steht nur bei eingeschaltetem Schalter als erster Reiter in der Leiste', () => {
     expect(tabs()[0]).toBe('today');
     State.settings.newHome = false;

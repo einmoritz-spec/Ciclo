@@ -46,49 +46,190 @@ export function bottomNavHTML(active){
   `;
 }
 
-/* Welcher Reiter zuletzt aktiv war und wo seine Markierung beim Antippen gerade
-   stand. Die Leiste wird bei jedem Wechsel neu gebaut, deshalb hier gemerkt. */
+/* Die Leiste wird bei jedem Wechsel mit der Seite neu gebaut. Damit die
+   Markierung trotzdem in einem Zug gleitet, merken wir uns hier den letzten
+   Reiter und, solange ein Wechsel läuft, Ausgangslage und Startzeit. */
 let lastTab = null;
-let wellLeft = null;
+/** @typedef {{ left: number, colors: Record<string, string>, dragged: boolean, startTime?: CSSNumberish|null }} NavMotion */
+/** @type {NavMotion|null} */
+let motion = null;
+let ignoreClicksUntil = 0;
 
-/** Lässt die Markierung vom vorigen zum neuen Reiter gleiten und blendet die
-    Farben mit. Nur im weichen Design sichtbar, .nav-well gibt es im klassischen
-    nicht (display:none). */
+/** @returns {HTMLElement[]} */
+const navTabEls = () => [...document.querySelectorAll('.bottom-nav .nav-tab')].map(el => /** @type {HTMLElement} */ (el));
+/** @returns {HTMLElement} */
+const labelOf = el => el.querySelector('.nav-tab-label');
+const leftOf = el => el.getBoundingClientRect().left;
+
+/** Die Markierung gibt es nur im weichen Design sichtbar, im klassischen ist sie display:none. */
+function canAnimateNav(){
+  /** @type {HTMLElement|null} */ const well = document.querySelector('.bottom-nav .nav-well');
+  return !!well && !!well.animate && !!well.offsetWidth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Hält fest, wie die Leiste gerade aussieht, und beendet, was dort noch läuft.
+    @returns {NavMotion} */
+function freezeNav(dragged){
+  /** @type {HTMLElement} */ const well = document.querySelector('.bottom-nav .nav-well');
+  const now = { left: leftOf(well), colors: Object.fromEntries(navTabEls().map(el => [el.dataset.tab, getComputedStyle(el).color])), dragged };
+  document.querySelector('.bottom-nav').getAnimations({ subtree: true }).forEach(anim => anim.cancel());
+  well.style.transform = '';
+  navTabEls().forEach(el => { el.style.color = ''; labelOf(el).style.color = ''; });
+  return now;
+}
+
+/** Bewegt Markierung und Farben vom festgehaltenen Zustand zum Reiter `target`.
+    @param {HTMLElement} target @param {NavMotion} from */
+function playNav(target, from){
+  const els = navTabEls();
+  const home = els.find(el => el.classList.contains('is-active'));
+  const active = getComputedStyle(home).color;
+  const idle = getComputedStyle(els.find(el => el !== home)).color;
+  const homeLeft = leftOf(home);
+  const run = (el, frames, duration, easing) => {
+    const anim = el.animate(frames, { duration, easing, fill: target === home ? 'none' : 'forwards' });
+    if (from.startTime != null) anim.startTime = from.startTime;
+    return anim;
+  };
+  els.forEach(el => {
+    const frames = [{ color: from.colors[el.dataset.tab] || idle }, { color: el === target ? active : idle }];
+    if (frames[0].color !== frames[1].color) [el, labelOf(el)].forEach(part => run(part, frames, 240, 'ease-out'));
+  });
+  if (from.colors[target.dataset.tab] !== active) run(target.querySelector('.nav-tab-icon'),
+    [{ transform: from.dragged ? 'none' : 'scale(.84)' }, { transform: 'scale(1.06)', offset: 0.6 }, { transform: 'none' }], 380, 'ease-out');
+  // Nach dem Ziehen ist die Markierung schon in Bewegung, deshalb kein langsamer Anlauf.
+  return run(home.querySelector('.nav-well'),
+    [{ transform: `translateX(${from.left - homeLeft}px)` }, { transform: `translateX(${leftOf(target) - homeLeft}px)` }],
+    from.dragged ? 340 : 440, from.dragged ? 'cubic-bezier(.2,.85,.3,1.08)' : 'cubic-bezier(.45,.05,.2,1.06)');
+}
+
+/** Wechselt den Reiter. Die Markierung läuft schon los, bevor die neue Seite
+    gebaut wird, und dort mit derselben Startzeit weiter: So bleibt sie auch
+    dann flüssig, wenn der Aufbau (Kalender) einen Moment dauert. */
+function switchTab(tab, dragged){
+  const nav = document.querySelector('.bottom-nav');
+  const target = navTabEls().find(el => el.dataset.tab === tab.id);
+  if (!canAnimateNav() || (target.classList.contains('is-active') && !dragged)){ tab.go(); return; }
+  const from = freezeNav(dragged);
+  const anim = playNav(target, from);
+  if (target.classList.contains('is-active')) return;
+  anim.ready.then(() => requestAnimationFrame(() => {
+    if (!nav.isConnected) return;
+    motion = { ...from, startTime: anim.startTime };
+    tab.go();
+    ignoreClicksUntil = dragged ? performance.now() + 100 : 0;
+  })).catch(() => {}); // abgebrochen: schon der nächste Reiter gewählt
+}
+
+/** Nach dem Neuaufbau: setzt eine laufende Bewegung fort. Nach der Zurück-Taste
+    beginnt sie hier, beim zuletzt aktiven Reiter. */
 function animateNavSwitch(){
-  /** @type {HTMLElement|null} */ const tab = document.querySelector('.bottom-nav .nav-tab.is-active');
+  const els = navTabEls();
+  const tab = els.find(el => el.classList.contains('is-active'));
   if (!tab) return;
-  /** @type {HTMLElement|null} */ const prev = document.querySelector(`.bottom-nav .nav-tab[data-tab="${lastTab}"]`);
-  const from = wellLeft;
+  const prev = els.find(el => el.dataset.tab === lastTab);
+  const from = motion;
+  motion = null;
   lastTab = tab.dataset.tab;
-  wellLeft = null;
-  /** @type {HTMLElement} */ const well = tab.querySelector('.nav-well');
-  if (!prev || prev === tab || !well.animate || !well.offsetWidth) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!prev || prev === tab || !canAnimateNav()) return;
+  playNav(tab, from || { left: leftOf(prev), colors: { [prev.dataset.tab]: getComputedStyle(tab).color }, dragged: false });
+}
 
-  const distance = (from ?? prev.getBoundingClientRect().left) - tab.getBoundingClientRect().left;
-  well.animate([{ transform: `translateX(${distance}px)` }, { transform: 'none' }],
-    { duration: 440, easing: 'cubic-bezier(.45,.05,.2,1.06)' });
-  const active = getComputedStyle(tab).color;
-  const idle = getComputedStyle(prev).color;
-  const fade = { duration: 240, easing: 'ease-out' };
-  [tab, tab.querySelector('.nav-tab-label')].forEach(el => el.animate([{ color: idle }, { color: active }], fade));
-  [prev, prev.querySelector('.nav-tab-label')].forEach(el => el.animate([{ color: active }, { color: idle }], fade));
-  tab.querySelector('.nav-tab-icon').animate([{ transform: 'scale(.84)' }, { transform: 'scale(1.06)', offset: 0.6 }, { transform: 'none' }],
-    { duration: 380, easing: 'ease-out' });
+/** Die Markierung lässt sich mit dem Finger stufenlos über die Leiste ziehen.
+    Sie folgt direkt, die Farben der Reiter blenden je nach Abstand mit. Beim
+    Loslassen rastet sie beim nächsten Reiter ein, ein schneller Wisch nimmt sie
+    weiter mit. Die Seite wechselt erst dann. Ohne nennenswerte Bewegung bleibt
+    es ein normaler Tipp. */
+function wireNavDrag(tabs){
+  /** @type {HTMLElement|null} */ const nav = document.querySelector('.bottom-nav');
+  /** @type {HTMLElement|null} */ const well = nav && nav.querySelector('.nav-well');
+  if (!well) return;
+  const els = navTabEls();
+  const home = els.find(el => el.classList.contains('is-active'));
+  let drag = null;
+
+  const paint = () => {
+    const { x, lefts, grab, since, slack } = drag;
+    // Neben der Markierung angefasst: Sie holt den Finger weich ein, statt zu springen.
+    const t = Math.min(1, (performance.now() - since) / 200);
+    const wanted = x - grab - slack * (1 - t) ** 3;
+    const min = lefts[0];
+    const max = lefts[lefts.length - 1];
+    const inside = Math.min(max, Math.max(min, wanted));
+    // An den Enden gibt sie nur wenig nach, damit sie in der Pille bleibt.
+    const left = inside + Math.max(-4, Math.min(4, (wanted - inside) * 0.12));
+    drag.left = left;
+    well.style.transform = `translateX(${left - lefts[els.indexOf(home)]}px)`;
+    const step = lefts[1] - lefts[0];
+    els.forEach((el, i) => {
+      const near = Math.max(0, 1 - Math.abs(left - lefts[i]) / step);
+      const color = `color-mix(in srgb, var(--accent-ink) ${(near * 100).toFixed(1)}%, var(--on-glass))`;
+      el.style.color = color;
+      labelOf(el).style.color = color;
+    });
+    if (t < 1) drag.frame = requestAnimationFrame(paint);
+  };
+
+  const start = () => {
+    const left = leftOf(well);
+    const width = well.offsetWidth;
+    const onWell = drag.startX >= left && drag.startX <= left + width;
+    freezeNav(true);
+    const grab = onWell ? drag.startX - left : width / 2;
+    Object.assign(drag, { moving: true, lefts: els.map(leftOf), grab, slack: drag.x - grab - left, since: performance.now() });
+    nav.setPointerCapture(drag.id);
+  };
+
+  const finish = cancelled => {
+    const { moving, lefts, left, track, frame, x } = drag;
+    drag = null;
+    if (!moving) return;
+    cancelAnimationFrame(frame);
+    // Nach kurzem Ziehen schickt der Browser noch einen Klick hinterher.
+    ignoreClicksUntil = performance.now() + 100;
+    // Tempo der letzten 80 ms, ein Wisch zählt 140 ms weit voraus
+    const now = performance.now();
+    const recent = track.find(p => now - p.t < 80);
+    const speed = recent && now > recent.t ? (x - recent.x) / Math.max(16, now - recent.t) : 0;
+    const aim = left + speed * 140;
+    const nearest = lefts.reduce((best, l, i) => Math.abs(l - aim) < Math.abs(lefts[best] - aim) ? i : best, 0);
+    const target = cancelled ? home : els[nearest];
+
+    if (target === home && !canAnimateNav()) freezeNav(true);
+    else switchTab(tabs.find(t => t.id === target.dataset.tab), true);
+  };
+
+  nav.addEventListener('pointerdown', e => {
+    ignoreClicksUntil = 0;
+    if (drag || !e.isPrimary || e.button || !well.offsetWidth || els.length < 2) return;
+    drag = { id: e.pointerId, startX: e.clientX, x: e.clientX, track: [], moving: false };
+  });
+  nav.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.x = e.clientX;
+    drag.track = [...drag.track.slice(-9), { x: e.clientX, t: performance.now() }];
+    if (!drag.moving){
+      if (Math.abs(e.clientX - drag.startX) < 6) return;
+      start();
+    }
+    cancelAnimationFrame(drag.frame);
+    paint();
+  });
+  nav.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) finish(false); });
+  nav.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) finish(true); });
+  // Vor dem Greifen gehört der Zeiger noch dem Reiter, eine Maus kann dann hinausfahren.
+  nav.addEventListener('pointerleave', e => { if (drag && !drag.moving && e.pointerId === drag.id) drag = null; });
+  nav.addEventListener('click', e => { if (performance.now() < ignoreClicksUntil){ e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
 export function wireBottomNav(){
   const tabs = navTabs();
   /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.bottom-nav .nav-tab')).forEach(btn => {
     const tab = tabs.find(t => t.id === btn.dataset.tab);
-    if (tab) btn.onclick = () => {
-      // Wer mitten im Gleiten weitertippt, sieht die Markierung von dort weiterlaufen.
-      const well = document.querySelector('.bottom-nav .nav-well');
-      wellLeft = well && well.getBoundingClientRect().left;
-      tab.go();
-    };
+    if (tab) btn.onclick = () => switchTab(tab, false);
   });
   animateNavSwitch();
+  wireNavDrag(tabs);
 }
 
 /** Logo-Button oben links auf den Haupt-Tabs (Heute/Kalender/Auswertung) —

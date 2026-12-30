@@ -196,6 +196,7 @@
     position:absolute; z-index:6; left:calc(16px + env(safe-area-inset-left,0px)); right:calc(16px + env(safe-area-inset-right,0px)); bottom:var(--nav-gap);
     max-width:480px; height:var(--nav-h); margin:0 auto; padding:6px; gap:4px; border:none; border-radius:999px;
     background:none; box-shadow:var(--hover);
+    touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; /* Markierung ist ziehbar, wireNavDrag() */
   }
   /* Das Milchglas ist größer als die Pille und auf ihre Form zugeschnitten, sonst
      bleibt der Inhalt am Rand der Pille scharf statt weichgezeichnet. Unten
